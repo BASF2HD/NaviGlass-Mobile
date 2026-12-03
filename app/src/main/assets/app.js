@@ -304,7 +304,7 @@ async function loadWindow(index) {
       flow.setTextureAtIndex(i, texture);
     }
   }
-  await Promise.all([consume(), consume(), consume()]);
+  await Promise.all([consume(), consume(), consume(), consume(), consume()]);
   setTimeout(() => {
     if (epoch !== textureEpoch) return;
     for (const i of loaded.keys())

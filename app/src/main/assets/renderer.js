@@ -716,14 +716,14 @@ class SlideCard extends THREE.Object3D {
         this.reflectionMaterial.needsUpdate = true;
     }
 
-    updateLayoutAndAppearance(planeW, planeH, alpha, baseRenderOrder) {
+    updateLayoutAndAppearance(planeW, planeH, alpha, drawIdx) {
         this.topPlane.scale.set(planeW, planeH, 1);
         this.topPlane.position.set(0, 0, 0);
-        this.topPlane.renderOrder = baseRenderOrder + 1;
+        this.topPlane.renderOrder = 1000 + drawIdx;
 
         this.reflectionPlane.scale.set(planeW, planeH, 1);
         this.reflectionPlane.position.set(0, -planeH, 0);
-        this.reflectionPlane.renderOrder = baseRenderOrder;
+        this.reflectionPlane.renderOrder = drawIdx;
 
         const clampedAlpha = _clamp(alpha, 0.0, 1.0);
         const EDGE_FADE_START = 0.30;

@@ -735,14 +735,18 @@ export class CoverFlowEngine {
         const out = [];
         const centerCover = this.covers.get(this.selectedIndex);
         const centerZ = centerCover ? centerCover.z : C.CENTER_Z_UNITS;
+        const centerLeft = computeSlotTarget(0, this.layout).x;
 
         for (const c of this.covers.values()) {
             const tr = computeThreeCoverTransform(c, this.layout, yOffsetDeltaWorld);
             if (tr.alpha > 0.0) {
-                const absRel = Math.abs(c.albumIndex - this.selectedIndex);
-                const isFrontHandover = absRel > 0 && c.z < centerZ - 0.5;
+                const rel = c.albumIndex - this.selectedIndex;
+                const absRel = Math.abs(rel);
+                const isFrontHandover = absRel === 1 && c.z < centerZ - 0.5 && Math.abs(c.angle) < 30.0;
                 const zWorld = Math.max(1e-4, Math.abs(tr.z));
                 const projectedDist = (tr.distFromCenterPx * this.layout.centerZWorld) / zWorld;
+                const dx = c.x - centerLeft;
+                const onDestSide = absRel === 0 || (rel > 0 ? dx >= -1.0 : dx <= 1.0);
                 out.push({
                     albumIndex: c.albumIndex,
                     state: c,
@@ -750,24 +754,25 @@ export class CoverFlowEngine {
                     _absRel: absRel,
                     _frontHandover: isFrontHandover,
                     _projectedDist: projectedDist,
+                    _onDestSide: onDestSide,
                 });
             }
         }
         out.sort((a, b) => {
-            // Outgoing center cover stays smoothly on top only while strictly closer in Z
             if (a._frontHandover !== b._frontHandover) {
                 return a._frontHandover ? 1 : -1;
             }
             if (a._frontHandover && b._frontHandover) {
                 if (a.state.z !== b.state.z) return b.state.z - a.state.z;
             }
-            // Selected cover stays above every non-handover cover
             const aSelected = a._absRel === 0;
             const bSelected = b._absRel === 0;
             if (aSelected !== bSelected) {
                 return aSelected ? 1 : -1;
             }
-            // Remaining covers paint outside-in by projected distance from screen centre
+            if (a._onDestSide && b._onDestSide && a._absRel !== b._absRel) {
+                return b._absRel - a._absRel;
+            }
             if (Math.abs(b._projectedDist - a._projectedDist) > 1e-6) {
                 return b._projectedDist - a._projectedDist;
             }
