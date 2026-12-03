@@ -736,49 +736,36 @@ export class CoverFlowEngine {
         const centerCover = this.covers.get(this.selectedIndex);
         const centerZ = centerCover ? centerCover.z : C.CENTER_Z_UNITS;
         const centerLeft = computeSlotTarget(0, this.layout).x;
+        const sideStartPx = Math.abs(computeSlotTarget(1, this.layout).x - centerLeft);
 
         for (const c of this.covers.values()) {
             const tr = computeThreeCoverTransform(c, this.layout, yOffsetDeltaWorld);
             if (tr.alpha > 0.0) {
-                const rel = c.albumIndex - this.selectedIndex;
-                const absRel = Math.abs(rel);
-                const isFrontHandover = absRel === 1 && c.z < centerZ - 0.5 && Math.abs(c.angle) < 30.0;
-                const zWorld = Math.max(1e-4, Math.abs(tr.z));
-                const projectedDist = (tr.distFromCenterPx * this.layout.centerZWorld) / zWorld;
-                const dx = c.x - centerLeft;
-                const onDestSide = absRel === 0 || (rel > 0 ? dx >= -1.0 : dx <= 1.0);
+                const absRel = Math.abs(c.albumIndex - this.selectedIndex);
+                const distFromCenter = tr.distFromCenterPx;
+                const isFrontHandover =
+                    absRel > 0 &&
+                    c.z < centerZ - 0.5 &&
+                    Math.abs(c.angle) < 30.0 &&
+                    distFromCenter < sideStartPx * 0.5;
+                const tier = isFrontHandover ? 2 : absRel === 0 ? 1 : 0;
                 out.push({
                     albumIndex: c.albumIndex,
                     state: c,
                     transform: tr,
+                    _tier: tier,
                     _absRel: absRel,
-                    _frontHandover: isFrontHandover,
-                    _projectedDist: projectedDist,
-                    _onDestSide: onDestSide,
+                    _distFromCenter: distFromCenter,
                 });
             }
         }
         out.sort((a, b) => {
-            if (a._frontHandover !== b._frontHandover) {
-                return a._frontHandover ? 1 : -1;
+            if (a._tier !== b._tier) return a._tier - b._tier;
+            if (a._tier === 2 && a.state.z !== b.state.z) return b.state.z - a.state.z;
+            if (Math.abs(b._distFromCenter - a._distFromCenter) > 1e-6) {
+                return b._distFromCenter - a._distFromCenter;
             }
-            if (a._frontHandover && b._frontHandover) {
-                if (a.state.z !== b.state.z) return b.state.z - a.state.z;
-            }
-            const aSelected = a._absRel === 0;
-            const bSelected = b._absRel === 0;
-            if (aSelected !== bSelected) {
-                return aSelected ? 1 : -1;
-            }
-            if (a._onDestSide && b._onDestSide && a._absRel !== b._absRel) {
-                return b._absRel - a._absRel;
-            }
-            if (Math.abs(b._projectedDist - a._projectedDist) > 1e-6) {
-                return b._projectedDist - a._projectedDist;
-            }
-            if (a._absRel !== b._absRel) {
-                return b._absRel - a._absRel;
-            }
+            if (a._absRel !== b._absRel) return b._absRel - a._absRel;
             return a.albumIndex - b.albumIndex;
         });
         return out;
