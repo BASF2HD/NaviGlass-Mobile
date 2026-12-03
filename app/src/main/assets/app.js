@@ -349,6 +349,31 @@ function caption() {
   $("trackAlbumYear").textContent = albumYear ? (albumName ? " | " : "") + albumYear : "";
   $("trackAlbum").hidden = !albumName && !albumYear;
   $("albumPosition").textContent = albumIndex + 1 + " / " + albums.length;
+  const immersiveNow = document.body.classList.contains("immersive");
+  const landscape = innerWidth > innerHeight && innerHeight < 600;
+  const captionGap = landscape ? 4 : 8;
+  const autoTitleSize = (() => {
+    if (innerWidth >= 1180 && innerHeight >= 720) return 48;
+    if (landscape) {
+      const t = Math.max(0, Math.min(1, (innerHeight - 320) / 180));
+      return Math.round(16 + t * 8);
+    }
+    if (innerHeight > innerWidth && innerWidth <= 767) {
+      const t = Math.max(0, Math.min(1, (innerWidth - 320) / 220));
+      return Math.round(20 + t * 8);
+    }
+    return Math.round(28 + Math.max(0, Math.min(1, (innerWidth - 700) / 480)) * 18);
+  })();
+  const autoSubtitleSize = Math.max(12, Math.round(autoTitleSize * 0.66));
+  const autoAlbumLineSize = Math.max(11, Math.round(autoSubtitleSize * 0.92));
+  const estimatedCaptionH =
+    Math.ceil(autoTitleSize * 1.15) +
+    Math.ceil(autoSubtitleSize * 1.2) +
+    Math.ceil(autoAlbumLineSize * 1.2) +
+    12;
+  const bottomReserve = immersiveNow ? Math.max(12, Math.round(innerHeight * 0.03)) : captionGap;
+  flow.setCaptionReserveHeight(estimatedCaptionH + captionGap + bottomReserve);
+
   const bounds = flow.getActiveCoverBounds();
   if (bounds) {
     document.documentElement.style.setProperty(
@@ -356,44 +381,36 @@ function caption() {
       Math.min(bounds.width, innerWidth - 20) + "px",
     );
     fitChrome(bounds);
-    const landscape = innerWidth > innerHeight && innerHeight < 600;
-    const titleSize = landscape
-      ? Math.max(22, Math.min(54, bounds.width * 0.14))
-      : Math.max(26, Math.min(54, bounds.width * 0.115));
-    const subtitleSize = landscape
-      ? Math.max(16, Math.min(34, bounds.width * 0.09))
-      : Math.max(18, Math.min(34, bounds.width * 0.07));
+    const titleSize = autoTitleSize;
+    const subtitleSize = autoSubtitleSize;
     $("caption").style.setProperty("--title-size", titleSize + "px");
     $("caption").style.setProperty("--subtitle-size", subtitleSize + "px");
-    $("caption").style.setProperty("--album-line-size", Math.round(subtitleSize * 0.84) + "px");
+    $("caption").style.setProperty("--album-line-size", autoAlbumLineSize + "px");
     $("caption").style.width =
-      Math.min(bounds.width, $("scene").clientWidth - 32) + "px";
+      Math.min(Math.max(bounds.width, landscape ? 280 : 0), $("scene").clientWidth - 32) + "px";
     const panel = $("caption"),
       controlsTop = $("controls").getBoundingClientRect().top;
-    const captionGap = landscape ? 4 : 8;
     const minimumTop = bounds.bottom + captionGap;
-    const available = document.body.classList.contains("immersive")
-      ? innerHeight - minimumTop - 32
-      : Math.max(36, controlsTop - minimumTop - captionGap);
+    const bottomFloor = immersiveNow ? innerHeight - bottomReserve : controlsTop;
+    const available = Math.max(30, bottomFloor - minimumTop - captionGap);
     if (panel.offsetHeight > available) {
       const scale = available / panel.offsetHeight;
       panel.style.setProperty(
         "--title-size",
-        Math.max(landscape ? 22 : 18, titleSize * scale) + "px",
+        Math.max(13, Math.floor(titleSize * scale)) + "px",
       );
       panel.style.setProperty(
         "--subtitle-size",
-        Math.max(landscape ? 16 : 14, subtitleSize * scale) + "px",
+        Math.max(11, Math.floor(subtitleSize * scale)) + "px",
       );
-      panel.style.setProperty("--album-line-size", Math.max(10, Math.round(subtitleSize * scale * 0.84)) + "px");
+      panel.style.setProperty("--album-line-size", Math.max(10, Math.floor(autoAlbumLineSize * scale)) + "px");
     }
     const nearCover =
-      document.body.classList.contains("immersive") ||
+      immersiveNow ||
       (innerWidth < 700 && innerHeight > innerWidth);
-    const bottomLimit = (document.body.classList.contains("immersive") ? innerHeight - 32 : controlsTop)
-      - panel.offsetHeight - captionGap;
+    const bottomLimit = bottomFloor - panel.offsetHeight - captionGap;
     const preferredTop = nearCover ? minimumTop : Math.max(minimumTop, bottomLimit);
-    panel.style.top = Math.max(0, $("trackAlbum").hidden ? preferredTop : Math.min(preferredTop, bottomLimit)) + "px";
+    panel.style.top = Math.max(0, Math.min(preferredTop, bottomLimit)) + "px";
   }
 }
 flow.initScene($("scene"));
@@ -1155,11 +1172,14 @@ scene.addEventListener("lostpointercapture", () => { pointer = null; });
 scene.addEventListener("pointerdown", (e) => {
   if (!e.isPrimary) return;
   closeBrowseMenu();
+  const now = Date.now();
   pointer = {
     id: e.pointerId,
     x: e.clientX,
     y: e.clientY,
     last: e.clientX,
+    t0: now,
+    samples: [{ x: e.clientX, t: now }],
     moved: false,
   };
   scene.setPointerCapture(e.pointerId);
@@ -1167,17 +1187,21 @@ scene.addEventListener("pointerdown", (e) => {
 });
 scene.addEventListener("pointermove", (e) => {
   if (!pointer || pointer.id !== e.pointerId) return;
+  const now = Date.now();
+  pointer.samples.push({ x: e.clientX, t: now });
+  const cutoff = now - 110;
+  while (pointer.samples.length > 2 && pointer.samples[0].t < cutoff) {
+    pointer.samples.shift();
+  }
   const dx = e.clientX - pointer.x,
     dy = e.clientY - pointer.y;
   if (Math.abs(dx) < 12 || Math.abs(dx) <= Math.abs(dy) * 1.15) return;
-  const threshold = Math.max(
-    45,
-    Math.min(110, (flow.getActiveCoverBounds()?.width || 320) * 0.22),
-  );
+  const refSpan = Math.min(innerWidth || 360, Math.max(360, innerHeight || 360));
+  const threshold = Math.max(30, Math.min(48, Math.round(refSpan * 0.1)));
   const delta = e.clientX - pointer.last,
     steps = Math.trunc(Math.abs(delta) / threshold);
   if (steps) {
-    selectAlbum(albumIndex + (delta < 0 ? 1 : -1) * Math.min(steps, 4));
+    selectAlbum(albumIndex + (delta < 0 ? 1 : -1) * Math.min(steps, 6));
     pointer.last += Math.sign(delta) * steps * threshold;
     pointer.moved = true;
   }
@@ -1187,11 +1211,26 @@ scene.addEventListener("pointerup", (e) => {
   if (!pointer || pointer.id !== e.pointerId) return;
   const p = pointer;
   pointer = null;
+  const now = Date.now();
   const dx = e.clientX - p.x,
     dy = e.clientY - p.y;
-  if (!p.moved && Math.abs(dx) >= 28 && Math.abs(dx) > Math.abs(dy) * 1.15)
-    selectAlbum(albumIndex + (dx < 0 ? 1 : -1));
-  else if (
+  const dt = Math.max(1, now - p.t0);
+  if (!p.moved && Math.abs(dx) >= 24 && Math.abs(dx) > Math.abs(dy) * 1.15) {
+    const velocity = Math.abs(dx) / dt;
+    const boost = velocity > 1.8 ? 4 : velocity > 1.1 ? 2 : velocity > 0.7 ? 1 : 0;
+    selectAlbum(albumIndex + (dx < 0 ? 1 : -1) * Math.min(10, 1 + boost));
+  } else if (p.moved && p.samples.length >= 2) {
+    const first = p.samples[0];
+    const vDt = now - first.t;
+    if (vDt >= 8 && vDt <= 180) {
+      const releaseV = (e.clientX - first.x) / vDt;
+      const absV = Math.abs(releaseV);
+      if (absV >= 0.65) {
+        const momentumSteps = Math.max(1, Math.min(10, Math.round((absV - 0.5) * 3.6)));
+        selectAlbum(albumIndex + (releaseV < 0 ? 1 : -1) * momentumSteps);
+      }
+    }
+  } else if (
     !p.moved &&
     Math.abs(dx) < 14 &&
     Math.abs(dy) < 14 &&
