@@ -1,0 +1,99 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    paths-ignore:
+      - 'site/**'
+      - 'docs/**'
+      - 'README.md'
+  workflow_dispatch:
+    inputs:
+      publish_release:
+        description: 'Publish or update GitHub Release for current versionName'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Ensure Android SDK platform 36 and build-tools 36.0.0
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Run Cover Flow engine tests
+        run: node --test tests/coverflow-engine.test.mjs
+
+      - name: Run JVM unit tests, lint, and build debug APK
+        run: ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+
+      - name: Package APK and SHA-256 checksum
+        id: package
+        run: |
+          VERSION=$(grep -E "versionName\s+'" app/build.gradle | head -n 1 | sed -E "s/.*'([^']+)'.*/\1/")
+          VERSION_CODE=$(grep -E "versionCode\s+[0-9]+" app/build.gradle | head -n 1 | awk '{print $2}')
+          APK_NAME="NaviGlass-Android-${VERSION}.apk"
+          mkdir -p dist
+          cp app/build/outputs/apk/debug/app-debug.apk "dist/${APK_NAME}"
+          (cd dist && sha256sum "${APK_NAME}" > SHA256SUMS.txt)
+          cat dist/SHA256SUMS.txt
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "version_code=${VERSION_CODE}" >> "$GITHUB_OUTPUT"
+          echo "apk_name=${APK_NAME}" >> "$GITHUB_OUTPUT"
+          echo "tag=v${VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: NaviGlass-Android-${{ steps.package.outputs.version }}
+          path: |
+            dist/${{ steps.package.outputs.apk_name }}
+            dist/SHA256SUMS.txt
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish_release == true)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          if [[ "$TAG" != v* ]]; then
+            TAG="${{ steps.package.outputs.tag }}"
+          fi
+          APK_PATH="dist/${{ steps.package.outputs.apk_name }}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK_PATH" dist/SHA256SUMS.txt --clobber
+          else
+            gh release create "$TAG" "$APK_PATH" dist/SHA256SUMS.txt \
+              --title "NaviGlass Android ${{ steps.package.outputs.version }}" \
+              --generate-notes
+          fi
