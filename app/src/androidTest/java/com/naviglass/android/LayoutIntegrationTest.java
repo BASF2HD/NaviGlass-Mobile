@@ -18,6 +18,28 @@ import static org.junit.Assert.*;
 @RunWith(AndroidJUnit4.class)
 public class LayoutIntegrationTest {
  private final Context context=InstrumentationRegistry.getInstrumentation().getTargetContext();
+ @Test public void managementSettingsOpensSecureBrowser()throws Exception {
+  android.app.Instrumentation instrumentation=InstrumentationRegistry.getInstrumentation();
+  java.util.concurrent.atomic.AtomicReference<android.net.Uri> opened=new java.util.concurrent.atomic.AtomicReference<>();
+  android.app.Instrumentation.ActivityMonitor monitor=new android.app.Instrumentation.ActivityMonitor(){
+   @Override public android.app.Instrumentation.ActivityResult onStartActivity(android.content.Intent intent){
+    if(android.content.Intent.ACTION_VIEW.equals(intent.getAction())){
+     opened.set(intent.getData());return new android.app.Instrumentation.ActivityResult(android.app.Activity.RESULT_OK,null);
+    }
+    return null;
+   }
+  };
+  instrumentation.addMonitor(monitor);
+  try(ActivityScenario<MainActivity> activity=ActivityScenario.launch(MainActivity.class)){
+   Thread.sleep(1500);
+   js(activity,"document.querySelector('[data-view=settings]').click();true");Thread.sleep(800);
+   assertEquals("true",js(activity,"Boolean(Array.from(document.querySelectorAll('button')).find(b=>b.textContent==='Manage music sources & backups'))"));
+   js(activity,"Array.from(document.querySelectorAll('button')).find(b=>b.textContent==='Manage music sources & backups').click();true");Thread.sleep(200);
+   js(activity,"document.querySelector('#panelBody input[type=url]').value='https://music.example.com/navidrome';document.querySelector('#panelBody form').requestSubmit();true");
+   for(int i=0;i<20&&opened.get()==null;i++)Thread.sleep(100);
+   assertEquals("https://music.example.com/management.html",String.valueOf(opened.get()));
+  }finally{instrumentation.removeMonitor(monitor);}
+ }
  @Test public void remoteTrackArtistUsesTrackCredits()throws Exception {
   assertEquals("Track Duo",NetworkSources.trackArtist(new org.json.JSONObject(
    "{\"artist\":\"Unknown Artist\",\"artists\":[{\"name\":\"Track Duo\"}],\"singer\":\"Singer\",\"albumArtist\":\"Composer\"}")));

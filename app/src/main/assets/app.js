@@ -1944,6 +1944,7 @@ async function settingsPage(epoch) {
     button("Refresh local source", () => call("rescan")),
     button("Local library", () => call("serverLocal")),
     button("Connect Navidrome", connectServer),
+    button("Manage music sources & backups", () => manageServer(data?.url)),
   );
   if (data?.connected) {
     actions.append(
@@ -1971,6 +1972,30 @@ async function settingsPage(epoch) {
   hint.textContent =
     "Use your public HTTPS Navidrome address; a publicly accessible server does not require Tailscale. Android logins are encrypted with Keystore. Navidrome favourites sync with your server. Server playlists and saved stations are imported; new playlists and directory-station saves stay on this device. This browser preview is for UI review and does not use server credentials.";
   body.append(hint);
+}
+function manageServer(connectedUrl) {
+  openPanel("Manage server", "connect");
+  const form = document.createElement("form");
+  const label = document.createElement("label");
+  label.textContent = "NaviGlass server HTTPS address";
+  const address = document.createElement("input");
+  address.type = "url";
+  address.required = true;
+  address.placeholder = "https://music.example.com";
+  try { address.value = new URL(connectedUrl).origin; } catch {}
+  const hint = document.createElement("p");
+  hint.className = "hint";
+  hint.textContent = "Open the secure server management screen to configure libraries, users, cloud music and collection backups. Sign in using your server administrator account.";
+  const open = button("Open management", null, "primary");
+  open.type = "submit";
+  label.append(address);
+  form.append(label, hint, open);
+  form.onsubmit = event => {
+    event.preventDefault();
+    if (native) call("serverManage", { url: address.value.trim() });
+    else toast("Open management from the installed Android app.");
+  };
+  $("panelBody").append(form);
 }
 function connectServer() {
   openPanel("Connect Navidrome", "connect");

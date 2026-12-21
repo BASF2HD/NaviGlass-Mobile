@@ -149,6 +149,14 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
                 String outputCommand=action.equals("audioOutputSelect")?PlaybackService.SELECT_AUDIO_OUTPUT:PlaybackService.AUDIO_OUTPUTS;
                 ListenableFuture<androidx.media3.session.SessionResult> outputResult=player.sendCustomCommand(new androidx.media3.session.SessionCommand(outputCommand,Bundle.EMPTY),outputArgs);
                 outputResult.addListener(()->{try{androidx.media3.session.SessionResult result=outputResult.get();if(result.resultCode!=androidx.media3.session.SessionResult.RESULT_SUCCESS)throw new IllegalArgumentException(result.extras.getString("message","Audio output selection is unavailable"));respond(id,new JSONObject(result.extras.getString("audioOutputs")));}catch(Exception e){failure(id,e);}},getMainExecutor());break;
+            case "serverManage":
+                Uri management = Uri.parse(request.getString("url"));
+                if (!"https".equalsIgnoreCase(management.getScheme()) || management.getHost() == null ||
+                    management.getUserInfo() != null || management.getEncodedAuthority() == null ||
+                    management.getEncodedAuthority().contains("@")) throw new IllegalArgumentException("Enter a valid HTTPS NaviGlass server address");
+                Uri managementPage = new Uri.Builder().scheme("https").encodedAuthority(management.getEncodedAuthority()).appendPath("management.html").build();
+                startActivity(new Intent(Intent.ACTION_VIEW, managementPage).addCategory(Intent.CATEGORY_BROWSABLE));
+                respond(id,new JSONObject());break;
             case "immersive":immersivePlayer=request.optBoolean("enabled");updateSystemBars();respond(id,new JSONObject());break;
             case "serverDisconnect":if(player!=null&&player.getCurrentMediaItem()!=null&&player.getCurrentMediaItem().mediaId.startsWith("nd_")){player.pause();player.clearMediaItems();}NetworkSources.disconnect(this);respond(id,new JSONObject());catalog();break;
             default:
