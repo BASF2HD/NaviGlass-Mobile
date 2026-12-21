@@ -736,11 +736,11 @@ function drawTracks(body = $("panelBody"), list = tracks) {
     const artist = document.createElement("small");
     artist.textContent = t.artist;
     label.append(title, artist);
-    play.append(number, label);
+    const duration = document.createElement("span");
+    duration.className = "trackTime";
+    duration.textContent = time(t.duration);
+    play.append(number, label, duration);
     {
-      const duration = document.createElement("span");
-      duration.className = "trackTime";
-      duration.textContent = time(t.duration);
       const more = button(
         "",
         (event) => openSongMenu(event.currentTarget, t),
@@ -749,7 +749,7 @@ function drawTracks(body = $("panelBody"), list = tracks) {
       icon(more, "more");
       more.setAttribute("aria-label", "Actions for " + t.title);
       more.setAttribute("aria-expanded", "false");
-      row.append(play, duration, more);
+      row.append(play, more);
     }
     body.append(row);
   });
@@ -1651,13 +1651,27 @@ async function switchView(name) {
     }, selection.albums === "favourite");
     sortOptions(body, "albums");
   } else if (name === "songs") {
-    menuItem(body, "All Songs", "", () => { selection.songs = "all"; if (selection.more === "favourites") selection.more = ""; songOffset = 0; return browseSongs(); }, selection.songs === "all");
-    menuItem(body, "Group by album", "", () => { selection.grouped = !selection.grouped; return browseSongs(selection.songs, selection.songs === "all" ? "0" : ""); }, selection.grouped);
-    menuItem(body, "Favourite", "", () => { selection.songs = "favourites"; return browseSongs("favourites", "", "songs"); }, selection.songs === "favourites");
-    if (browseTracks.length === 200)
+    menuItem(body, "All Songs", "", () => {
+      selection.songs = "all";
+      if (selection.more === "favourites") selection.more = "";
+      songOffset = 0;
+      return activateCollection("songs");
+    }, selection.songs === "all");
+    menuItem(body, "Group by album", "", () => {
+      selection.grouped = !selection.grouped;
+      songOffset = 0;
+      return activateCollection("songs");
+    }, selection.grouped);
+    menuItem(body, "Favourite", "", () => {
+      selection.songs = "favourites";
+      songOffset = 0;
+      return activateCollection("songs");
+    }, selection.songs === "favourites");
+    if (selection.songs === "all" && !selection.grouped && browseMode === "songs" &&
+        browseTracks.length === 200)
       menuItem(body, "Next 200 songs", "Load the next page", () => {
         songOffset += 200;
-        browseSongs("all", String(songOffset));
+        return activateCollection("songs");
       });
     sortOptions(body, "songs");
     menuItem(body, "Search songs", "Find the beginning of a song title", search);

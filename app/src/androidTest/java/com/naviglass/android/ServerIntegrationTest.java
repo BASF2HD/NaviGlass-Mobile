@@ -32,6 +32,67 @@ public class ServerIntegrationTest {
     private void main(Runnable task){InstrumentationRegistry.getInstrumentation().runOnMainSync(task);}
     @Test public void completeLibraryFavouritesMenusAndNegotiatedNativeAudio()throws Exception{exercise(true);}
     @Test public void olderServerFallbackAndEncryptedRestore()throws Exception{exercise(false);}
+    @Test public void allSongsGroupingAndFavouritesAreIndependent() throws Exception {
+        try (Fixture server = new Fixture(true); ActivityScenario<MainActivity> activity = ActivityScenario.launch(MainActivity.class)) {
+            NetworkSources.disconnect(context);
+            NetworkSources.connect(context, new JSONObject().put("url", server.address())
+                .put("username", "fixture").put("password", "fixture-only"));
+            activity.recreate();
+            awaitJs(activity, "typeof naviglassDebug !== 'undefined' && naviglassDebug.albums===5001");
+
+            clickMenu(activity, "songs");
+            clickRow(activity, "Favourite");
+            awaitJs(activity, "naviglassDebug.albums===301 && !naviglassDebug.menuOpen");
+            clickMenu(activity, "songs");
+            clickRow(activity, "Group by album");
+            awaitJs(activity, "naviglassDebug.albums===2 && !naviglassDebug.menuOpen");
+            assertSongsSelection(activity, "Favourite", true, "301");
+
+            int songRequests = server.calls("search3.view");
+            clickRow(activity, "All Songs");
+            awaitJs(activity, "naviglassDebug.albums===5001 && !naviglassDebug.menuOpen");
+            assertEquals("Grouped full library uses the album index", songRequests, server.calls("search3.view"));
+            assertSongsSelection(activity, "All Songs", true, "5,004");
+            clickRow(activity, "Year: High to Low");
+            js(activity, "document.querySelector('#content .browseClose').click();naviglassDebug.selectAlbum(0,false);true");
+            awaitJs(activity, "naviglassDebug.entry.id==='nd:fixture-album' && !naviglassDebug.entry.track");
+            js(activity, "document.querySelector('#songs').click();true");
+            awaitJs(activity, "document.querySelectorAll('#panelBody .trackPlay').length===4");
+            js(activity, "window.closePanel();true");
+
+            assertSongsSelection(activity, "All Songs", true, "5,004");
+            clickRow(activity, "Group by album");
+            awaitJs(activity, "naviglassDebug.albums===4 && Boolean(naviglassDebug.entry.track) && !naviglassDebug.menuOpen");
+            assertSongsSelection(activity, "All Songs", false, "5,004");
+            clickRow(activity, "Favourite");
+            awaitJs(activity, "naviglassDebug.albums===301 && !naviglassDebug.menuOpen");
+            assertSongsSelection(activity, "Favourite", false, "301");
+            clickRow(activity, "All Songs");
+            awaitJs(activity, "naviglassDebug.albums===4 && !naviglassDebug.menuOpen");
+            assertSongsSelection(activity, "All Songs", false, "5,004");
+            clickRow(activity, "Group by album");
+            awaitJs(activity, "naviglassDebug.albums===5001 && !naviglassDebug.menuOpen");
+            activity.recreate();
+            awaitJs(activity, "naviglassDebug.browseMode==='songs' && naviglassDebug.albums===5001");
+            assertSongsSelection(activity, "All Songs", true, "5,004");
+            if (server.failure.get()!=null) throw new AssertionError(server.failure.get());
+        } finally {
+            NetworkSources.disconnect(context);
+        }
+    }
+    private void assertSongsSelection(ActivityScenario<MainActivity> activity, String scope, boolean grouped, String total) throws Exception {
+        clickMenu(activity, "songs");
+        String check = """
+            (() => {
+              const pressed = title => [...document.querySelectorAll('#content .browseItem')]
+                .find(b => b.querySelector('strong')?.textContent===title)?.getAttribute('aria-pressed')==='true';
+              return pressed('All Songs')===%s && pressed('Favourite')===%s &&
+                pressed('Group by album')===%s &&
+                document.querySelector('#content .menuCount')?.textContent===%s;
+            })()
+            """.formatted(scope.equals("All Songs"), scope.equals("Favourite"), grouped, JSONObject.quote(total));
+        awaitJs(activity, check);
+    }
     private void exercise(boolean negotiation)throws Exception{
         try(Fixture server=new Fixture(negotiation);ActivityScenario<MainActivity> activity=ActivityScenario.launch(MainActivity.class)){
             NetworkSources.disconnect(context);
@@ -156,7 +217,7 @@ public class ServerIntegrationTest {
             if(endpoint.equals("getCoverArt.view")){android.graphics.Bitmap image=android.graphics.Bitmap.createBitmap(8,8,android.graphics.Bitmap.Config.ARGB_8888);image.eraseColor(0xff62779a);ByteArrayOutputStream out=new ByteArrayOutputStream();image.compress(android.graphics.Bitmap.CompressFormat.JPEG,90,out);image.recycle();send(socket,200,out.toByteArray(),"image/jpeg");return;}
             JSONObject root=new JSONObject().put("status","ok");
             switch(endpoint){
-                case "getAlbumList2.view":JSONArray albums=new JSONArray();int offset=Integer.parseInt(uri.getQueryParameter("offset"));for(int i=offset;i<Math.min(albumTotal,offset+500);i++)albums.put(new JSONObject().put("id",i==0?"fixture-album":"album-"+i).put("name","Album "+i).put("artist","Synthetic Ensemble").put("songCount",i==0?4:1).put("coverArt","fixture-cover"));root.put("albumList2",new JSONObject().put("album",albums));break;
+                case "getAlbumList2.view":JSONArray albums=new JSONArray();int offset=Integer.parseInt(uri.getQueryParameter("offset"));for(int i=offset;i<Math.min(albumTotal,offset+500);i++)albums.put(new JSONObject().put("id",i==0?"fixture-album":"album-"+i).put("name","Album "+i).put("artist","Synthetic Ensemble").put("songCount",i==0?4:1).put("year",i==0?2026:i==1?2025:0).put("coverArt","fixture-cover"));root.put("albumList2",new JSONObject().put("album",albums));break;
                 case "getStarred2.view":JSONArray fav=new JSONArray();for(String id:starred)fav.put(song(id));root.put("starred2",new JSONObject().put("song",fav).put("album",albumStarred?new JSONArray().put(new JSONObject().put("id","album-500")):new JSONArray()));break;
                 case "getArtists.view":root.put("artists",new JSONObject().put("index",new JSONArray().put(new JSONObject().put("artist",new JSONArray().put(new JSONObject().put("id","ensemble").put("name","Synthetic Ensemble")).put(new JSONObject().put("id","outside").put("name","Other Artist"))))));break;
                 case "getArtist.view":root.put("artist",new JSONObject().put("album",new JSONArray().put(new JSONObject().put("id","fixture-album"))));break;

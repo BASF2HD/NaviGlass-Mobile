@@ -6,9 +6,9 @@ A dedicated Android music player with NaviGlass's black Cover Flow, reflections,
 
 This is a public early release, distributed directly from GitHub rather than Google Play. The app name is **NaviGlass**; Android identifies the current platform, not the product name. This mobile repository hosts the Android APK; iOS is planned next. Development stays separate from the original NaviGlassPlayer and PiTunes apps.
 
-**Download: [Android 0.2.7 APK](https://github.com/BASF2HD/NaviGlass-Mobile/releases/download/v0.2.7/NaviGlass-Android-0.2.7.apk)** · **[Latest release and checksum](https://github.com/BASF2HD/NaviGlass-Mobile/releases/latest)**. Android 10+ is required.
+**Download: [Android 0.2.8 APK](https://github.com/BASF2HD/NaviGlass-Mobile/releases/download/v0.2.8/NaviGlass-Android-0.2.8.apk)** · **[Latest release and checksum](https://github.com/BASF2HD/NaviGlass-Mobile/releases/latest)**. Android 10+ is required.
 
-**Current status: 0.2.7 Android release (`versionCode 10`).** Updates the validated Apple iTunes 10.7 Cover Flow engine with unbounded fast-scroll streaming anchored to the settled album (eliminating `±13` spawn clumping on large jumps), dynamic per-cover WebGL Z-buffer depth testing (`LessDepth` in the center transition zone, `AlwaysDepth` on side stacks) with interleaved cover/reflection render order, viewport-width side stacks, faster artwork preloading during fast scrolls, and a GitHub Actions APK build and release workflow. Package ID and development signer remain unchanged.
+**Current status: 0.2.8 Android release (`versionCode 11`).** All Songs and Favourite are independent from Group by album. Grouping the full library uses the cached album index, and toggling grouping resets song pagination. The songs drawer also accepts taps on the duration in portrait and landscape. Includes the 0.2.7 Cover Flow improvements. Signed with the established NaviGlass development key.
 
 <img src="docs/screenshots/portrait.png" alt="Portrait player with synthetic albums" width="300">
 
@@ -76,11 +76,11 @@ Open **Settings → Audio output / USB DAC**. Choose a connected USB DAC or anot
 
 This is a preferred system output, subject to Android routing policy. It does not enable exclusive or bit-perfect playback. Physical phone/DAC routing still needs a hardware check. The emulator verifies the actual Settings → native command path, selection of a real emulator output, unchanged/advancing playback, invalid-device rejection, Activity recreation and an actual playback-service restart. JVM checks cover DAC identity changes, reconnection and ambiguous devices.
 
-## Install NaviGlass 0.2.7
+## Install NaviGlass 0.2.8
 
-Download the APK and optional SHA-256 checksum from the [0.2.7 GitHub release](https://github.com/BASF2HD/NaviGlass-Mobile/releases/tag/v0.2.7).
+Download the APK and optional SHA-256 checksum from the [0.2.8 GitHub release](https://github.com/BASF2HD/NaviGlass-Mobile/releases/tag/v0.2.8).
 
-1. Transfer **NaviGlass-Android-0.2.7.apk** from the GitHub release to your phone. It updates the earlier APK without uninstalling.
+1. Transfer **NaviGlass-Android-0.2.8.apk** from the GitHub release to your phone. It updates earlier APKs signed with the established development key. The CI-signed 0.2.7 APK uses a different key and requires removal before this APK can be installed. Removing the app deletes its on-device settings and local app data.
 2. Open it and permit installation from that source if Android asks. It is development-signed; device compatibility and production distribution remain under development.
 3. Choose local device music/folder, or connect Navidrome in Settings. Credentials must be entered on the device; none are preloaded.
 4. Swipe covers or use the browse slider. Open an album drawer and select a song.
@@ -107,7 +107,7 @@ Use JDK 17, Android SDK platform 36 and build tools 36.0.0. Set JAVA_HOME and AN
 ./gradlew :app:assembleDebug :app:lintDebug
 ```
 
-Output: app/build/outputs/apk/debug/app-debug.apk. No Android Studio installation is required for command-line builds.
+Output: app/build/outputs/apk/debug/app-debug.apk. No Android Studio installation is required for command-line builds. GitHub Actions builds and checks a debug APK as a workflow artifact. Public releases are signed locally with the established development key.
 
 Native integration checks require a **clean emulator**, internet for radio checks, and an isolated, ignored PKCS12 HTTPS fixture. See [validation notes](docs/VALIDATION.md) for the full native/JVM verification commands. Never run development checks against a personal music library. No production signing key is included.
 

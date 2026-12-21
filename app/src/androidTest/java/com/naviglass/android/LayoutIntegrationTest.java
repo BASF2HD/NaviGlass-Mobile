@@ -106,6 +106,82 @@ public class LayoutIntegrationTest {
    }
   }finally{library.getWritableDatabase().delete("tracks","source=?",new String[]{"ui-parity-fixture"});}
  }
+ @Test public void drawerSongTapsPlayAfterRotation() throws Exception {
+  Library library = Library.get(context);
+  NetworkSources.local(context);
+  String albumId = "drawer-tap-fixture-album";
+  String source = "drawer-tap-fixture";
+  java.io.File audio = java.io.File.createTempFile("drawer-tap-", ".mp3", context.getCacheDir());
+  try {
+   try (java.io.InputStream input = InstrumentationRegistry.getInstrumentation().getContext().getAssets().open("synthetic.mp3");
+        java.io.FileOutputStream output = new java.io.FileOutputStream(audio)) {
+    input.transferTo(output);
+   }
+   for (int i = 1; i <= 2; i++) {
+    Track track = new Track();
+    track.id = "drawer-tap-" + i;
+    track.source = source;
+    track.uri = android.net.Uri.fromFile(audio).toString();
+    track.albumId = albumId;
+    track.album = "Drawer Tap Fixture";
+    track.title = "Drawer Tap Song " + i;
+    track.artist = "Fixture Artist";
+    track.number = i;
+    track.duration = 20000;
+    track.mime = "audio/mpeg";
+    library.getWritableDatabase().insertOrThrow("tracks", null, track.values(0));
+   }
+   try (ActivityScenario<MainActivity> activity = ActivityScenario.launch(MainActivity.class)) {
+    activity.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
+    awaitJs(activity, "Player opens in portrait", "innerHeight>innerWidth && naviglassDebug.albums>0");
+    js(activity, "document.querySelector('[data-view=albums]').click();true");
+    awaitJs(activity, "Albums menu is open", "Array.from(document.querySelectorAll('#content button')).some(b=>b.textContent.startsWith('All Albums'))");
+    js(activity, "Array.from(document.querySelectorAll('#content button')).find(b=>b.textContent.startsWith('All Albums')).click();true");
+    awaitJs(activity, "Album covers loaded", "naviglassDebug.browseMode==='albums' && naviglassDebug.entry && !naviglassDebug.entry.track");
+    assertEquals("true", js(activity, """
+      (() => {
+        for (let i = 0; i < naviglassDebug.albums; i++) {
+          naviglassDebug.selectAlbum(i, false);
+          if (naviglassDebug.entry?.id === 'drawer-tap-fixture-album') return true;
+        }
+        return false;
+      })()
+      """));
+    js(activity, "document.querySelector('#songs').click();true");
+    awaitJs(activity, "Portrait drawer loads both tracks", "document.querySelector('#panel').open && document.querySelectorAll('#panelBody .track').length===2");
+    Thread.sleep(300);
+    tap(activity, "[data-id='drawer-tap-1'] .trackLabel strong");
+    awaitJs(activity, "Portrait title tap plays the first song",
+     "naviglassDebug.playback.playing && naviglassDebug.playback.track?.id==='drawer-tap-1'");
+
+    activity.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+    awaitJs(activity, "The open drawer moves to the center in landscape",
+     "innerWidth>innerHeight && document.querySelector('#panel').open && document.querySelector('#panel').getBoundingClientRect().left>0");
+    Thread.sleep(300);
+    tap(activity, "[data-id='drawer-tap-2'] .trackLabel strong");
+    awaitJs(activity, "Landscape title tap plays the second song",
+     "naviglassDebug.playback.playing && naviglassDebug.playback.track?.id==='drawer-tap-2'");
+    tap(activity, "[data-id='drawer-tap-1'] .trackTime");
+    awaitJs(activity, "Landscape duration tap plays the first song",
+     "naviglassDebug.playback.playing && naviglassDebug.playback.track?.id==='drawer-tap-1'");
+
+    tap(activity, "[data-id='drawer-tap-2'] .songMenu");
+    awaitJs(activity, "More button opens song actions without switching songs",
+     "document.querySelector('.songContext').matches(':popover-open') && naviglassDebug.playback.track?.id==='drawer-tap-1'");
+   }
+  } finally {
+   context.stopService(new android.content.Intent(context, PlaybackService.class));
+   library.getWritableDatabase().delete("tracks", "source=?", new String[]{source});
+   audio.delete();
+  }
+ }
+ private void awaitJs(ActivityScenario<MainActivity> activity, String message, String expression) throws Exception {
+  for (int i = 0; i < 40; i++) {
+   if ("true".equals(js(activity, expression))) return;
+   Thread.sleep(150);
+  }
+  fail(message + ": " + js(activity, "JSON.stringify({drawer:document.querySelector('#panel').open,rows:document.querySelectorAll('#panelBody .track').length,playing:naviglassDebug.playback.playing,track:naviglassDebug.playback.track?.id})"));
+ }
  private void tap(ActivityScenario<MainActivity> activity,String selector)throws Exception {
   String quoted=org.json.JSONObject.quote(selector);
   tapAt(activity,Float.parseFloat(js(activity,"(()=>{const r=document.querySelector("+quoted+").getBoundingClientRect();return r.left+r.width/2;})()")),Float.parseFloat(js(activity,"(()=>{const r=document.querySelector("+quoted+").getBoundingClientRect();return r.top+r.height/2;})()")));
