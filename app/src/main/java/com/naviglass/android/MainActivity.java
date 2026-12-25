@@ -51,6 +51,8 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     private JSONObject summaryCache;
     private final java.util.concurrent.atomic.AtomicInteger collectionRequest=new java.util.concurrent.atomic.AtomicInteger();
     private String scanError="";
+    private long streamOffsetMs;
+    private String streamOffsetMediaId="";
     private final Runnable ticker=new Runnable(){public void run(){if(foreground){state();handler.postDelayed(this,500);}}};
     private final Runnable serverRefresh=new Runnable(){public void run(){if(!foreground)return;if(NetworkSources.active(MainActivity.this)&&syncRunning.compareAndSet(false,true))syncWorker.execute(()->{try{if(NetworkSources.refreshIfDue(MainActivity.this))runOnUiThread(()->{if(!isDestroyed())catalog();});}catch(Exception ignored){/* Keep the last complete snapshot when offline. */}finally{syncRunning.set(false);}});handler.postDelayed(this,60000);}};
     @Override public void onCreate(Bundle saved){
@@ -99,7 +101,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
             }catch(Exception e){event("error",new JSONObject(),friendly(e));}
         });
         controllerFuture=new MediaController.Builder(this,new SessionToken(this,new ComponentName(this,PlaybackService.class))).setListener(new MediaController.Listener(){
-            @Override public void onExtrasChanged(MediaController controller,Bundle extras){try{if(extras.containsKey("audioOutputs"))event("audioOutputs",new JSONObject(extras.getString("audioOutputs")),"");if(extras.containsKey("equalizer"))event("equalizer",new JSONObject(extras.getString("equalizer")),"");}catch(Exception ignored){}}
+            @Override public void onExtrasChanged(MediaController controller,Bundle extras){try{if(extras.containsKey("audioOutputs"))event("audioOutputs",new JSONObject(extras.getString("audioOutputs")),"");if(extras.containsKey("equalizer"))event("equalizer",new JSONObject(extras.getString("equalizer")),"");if(extras.containsKey("streamOffsetMs")){streamOffsetMs=extras.getLong("streamOffsetMs",0L);streamOffsetMediaId=extras.getString("streamOffsetMediaId","");state();}}catch(Exception ignored){}}
         }).buildAsync();
         controllerFuture.addListener(()->{try{player=controllerFuture.get();player.addListener(new Player.Listener(){
             @Override public void onEvents(Player p,Player.Events events){state();}
@@ -140,7 +142,21 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
             case "toggle": requirePlayer();if(player.getPlayWhenReady())player.pause();else{player.prepare();player.play();}respond(id,new JSONObject());break;
             case "next": requirePlayer();if(player.hasNextMediaItem()){player.seekToNextMediaItem();player.play();}else adjacentAlbum(1);respond(id,new JSONObject());break;
             case "previous": requirePlayer();if(player.hasPreviousMediaItem()){player.seekToPreviousMediaItem();player.play();}else adjacentAlbum(-1);respond(id,new JSONObject());break;
-            case "seek": requirePlayer();long duration=player.getDuration();long position=Math.max(0,request.optLong("position"));player.seekTo(duration>0?Math.min(position,duration):position);respond(id,new JSONObject());break;
+            case "seek":
+                requirePlayer();
+                long targetPos=Math.max(0L,request.optLong("position"));
+                MediaItem seekItem=player.getCurrentMediaItem();
+                long currentDur=player.getDuration();
+                boolean directSeekable=streamOffsetMs==0L&&player.isCurrentMediaItemSeekable()&&currentDur!=C.TIME_UNSET&&currentDur>0;
+                if(directSeekable||seekItem==null||!seekItem.mediaId.startsWith("nd_")){
+                    player.seekTo(currentDur!=C.TIME_UNSET&&currentDur>0?Math.min(targetPos,currentDur):targetPos);
+                    respond(id,new JSONObject());
+                }else{
+                    Bundle seekArgs=new Bundle();seekArgs.putLong("position",targetPos);
+                    ListenableFuture<androidx.media3.session.SessionResult> seekRes=player.sendCustomCommand(new androidx.media3.session.SessionCommand(PlaybackService.SEEK_STREAM,Bundle.EMPTY),seekArgs);
+                    seekRes.addListener(()->{try{androidx.media3.session.SessionResult r=seekRes.get();if(r.resultCode==androidx.media3.session.SessionResult.RESULT_SUCCESS){streamOffsetMs=r.extras.getLong("streamOffsetMs",0L);streamOffsetMediaId=r.extras.getString("streamOffsetMediaId","");}respond(id,new JSONObject());state();}catch(Exception e){failure(id,e);}},getMainExecutor());
+                }
+                break;
             case "shuffle": requirePlayer();player.setShuffleModeEnabled(!player.getShuffleModeEnabled());respond(id,new JSONObject());break;
             case "repeat": requirePlayer();player.setRepeatMode(AlbumPlaybackPolicy.nextRepeatMode(player.getRepeatMode()));respond(id,new JSONObject());break;
             case "volume":requirePlayer();player.setVolume((float)Math.max(0,Math.min(1,request.optDouble("value",1))));respond(id,new JSONObject());break;
@@ -212,10 +228,13 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     private void event(String type,JSONObject data,String error){try{send(new JSONObject().put("type",type).put("data",data).put("error",error));}catch(Exception ignored){}}
     private void send(JSONObject data){if(bridge!=null&&!isDestroyed()&&WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER))bridge.postMessage(data.toString());}
     private void state(){if(player==null||bridge==null||!foreground)return;try{
+        MediaItem current=player.getCurrentMediaItem();
+        long baseOffset=(current!=null&&current.mediaId.equals(streamOffsetMediaId))?streamOffsetMs:0L;
+        long reportedPos=baseOffset+Math.max(0L,player.getCurrentPosition());
         JSONObject s=new JSONObject().put("playing",player.isPlaying()).put("buffering",player.getPlayWhenReady()&&player.getPlaybackState()==Player.STATE_BUFFERING)
-            .put("position",Math.max(0,player.getCurrentPosition())).put("duration",Math.max(0,player.getDuration()==C.TIME_UNSET?0:player.getDuration()))
+            .put("position",reportedPos).put("duration",Math.max(0,player.getDuration()==C.TIME_UNSET?0:player.getDuration()))
             .put("shuffle",player.getShuffleModeEnabled()).put("repeat",player.getRepeatMode()).put("volume",player.getVolume());
-        MediaItem current=player.getCurrentMediaItem();Track t=current==null?null:Library.get(this).track(current.mediaId);
+        Track t=current==null?null:Library.get(this).track(current.mediaId);
         if(t!=null){s.put("track",t.json(NetworkSources.favourite(this,t)));if(s.optLong("duration")==0)s.put("duration",t.duration);}
         else if(current!=null){JSONObject radio=RadioDirectory.state(this,current.mediaId);if(radio!=null){s.put("track",radio);s.put("duration",0).put("position",0);}}
         if(player.getPlayerError()!=null)s.put("error",current!=null&&current.mediaId.startsWith("radio:")?"Station unavailable. Check your internet connection or try another station.":"This song could not be played. Check source access and audio format.");

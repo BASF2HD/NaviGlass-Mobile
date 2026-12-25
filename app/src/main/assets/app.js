@@ -11,6 +11,8 @@ let albums = [],
   state = {},
   lastTrack = "",
   seekHeld = false,
+  seekPendingUntil = 0,
+  seekPendingPosition = 0,
   panelMode = "",
   textureEpoch = 0,
   toastTimer,
@@ -601,11 +603,12 @@ listen("state", (data) => {
   $("nowArtist").textContent = t
     ? [t.artist, t.album].filter(Boolean).join(" · ")
     : "Choose an album to begin";
+  const displayPosition = Date.now() < seekPendingUntil ? seekPendingPosition : data.position;
   $("elapsed").textContent = live
     ? data.buffering
       ? "Loading"
       : "Live"
-    : time(data.position);
+    : time(displayPosition);
   $("duration").textContent = live
     ? "LIVE"
     : data.duration
@@ -613,7 +616,7 @@ listen("state", (data) => {
       : "--:--";
   if (!seekHeld)
     $("seek").value = data.duration
-      ? Math.round((data.position / data.duration) * 1000)
+      ? Math.round((displayPosition / data.duration) * 1000)
       : 0;
   $("seek").disabled = !t || live || !data.duration;
   for (const name of [
@@ -1162,9 +1165,12 @@ $("seek").oninput = () => {
   );
 };
 $("seek").onchange = () => {
-  const value = (Number($("seek").value) / 1000) * state.duration;
+  const value = Math.round((Number($("seek").value) / 1000) * state.duration);
   seekHeld = false;
-  call("seek", { position: Math.round(value) });
+  seekPendingPosition = value;
+  seekPendingUntil = Date.now() + 1800;
+  $("elapsed").textContent = time(value);
+  call("seek", { position: value });
 };
 $("seek").onpointercancel = () => (seekHeld = false);
 let pointer;

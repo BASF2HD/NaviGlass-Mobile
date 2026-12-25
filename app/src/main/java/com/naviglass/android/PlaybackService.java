@@ -24,12 +24,15 @@ public final class PlaybackService extends MediaSessionService {
     static final String PLAY_QUEUE="naviglass.playQueue";
     static final String AUDIO_OUTPUTS="naviglass.audioOutputs",SELECT_AUDIO_OUTPUT="naviglass.selectAudioOutput";
     static final String EQUALIZER_GET="naviglass.equalizerGet",EQUALIZER_UPDATE="naviglass.equalizerUpdate";
+    static final String SEEK_STREAM="naviglass.seekStream";
     private final java.util.concurrent.ExecutorService queueWorker=java.util.concurrent.Executors.newSingleThreadExecutor();
     private boolean advancing,closing;
     private ExoPlayer player;
     private MediaSession session;
     private AudioOutputs audioOutputs;
     private AudioEqualizer audioEqualizer;
+    private long streamOffsetMs;
+    private String offsetMediaId="";
     private final Handler handler=new Handler(Looper.getMainLooper());
     private SharedPreferences prefs;
     private final Runnable checkpoint=new Runnable(){public void run(){save();handler.postDelayed(this,5000);}};
@@ -47,7 +50,7 @@ public final class PlaybackService extends MediaSessionService {
                     if(!getPackageName().equals(c.getPackageName())&&!c.isTrusted())return MediaSession.ConnectionResult.reject();
                     // Media3 defaults can be read-only even for our own controller. Grant playback
                     // explicitly only after the same-package/trusted-controller gate above.
-                    return new MediaSession.ConnectionResult.AcceptedResultBuilder(s,c).setAvailableSessionCommands(MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon().add(new androidx.media3.session.SessionCommand(ADJACENT,android.os.Bundle.EMPTY)).add(new androidx.media3.session.SessionCommand(PLAY_QUEUE,android.os.Bundle.EMPTY)).add(new androidx.media3.session.SessionCommand(AUDIO_OUTPUTS,android.os.Bundle.EMPTY)).add(new androidx.media3.session.SessionCommand(SELECT_AUDIO_OUTPUT,android.os.Bundle.EMPTY)).add(new androidx.media3.session.SessionCommand(EQUALIZER_GET,android.os.Bundle.EMPTY)).add(new androidx.media3.session.SessionCommand(EQUALIZER_UPDATE,android.os.Bundle.EMPTY)).build()).setAvailablePlayerCommands(MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS).build();
+                    return new MediaSession.ConnectionResult.AcceptedResultBuilder(s,c).setAvailableSessionCommands(MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon().add(new androidx.media3.session.SessionCommand(ADJACENT,android.os.Bundle.EMPTY)).add(new androidx.media3.session.SessionCommand(PLAY_QUEUE,android.os.Bundle.EMPTY)).add(new androidx.media3.session.SessionCommand(AUDIO_OUTPUTS,android.os.Bundle.EMPTY)).add(new androidx.media3.session.SessionCommand(SELECT_AUDIO_OUTPUT,android.os.Bundle.EMPTY)).add(new androidx.media3.session.SessionCommand(EQUALIZER_GET,android.os.Bundle.EMPTY)).add(new androidx.media3.session.SessionCommand(EQUALIZER_UPDATE,android.os.Bundle.EMPTY)).add(new androidx.media3.session.SessionCommand(SEEK_STREAM,android.os.Bundle.EMPTY)).build()).setAvailablePlayerCommands(MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS).build();
                 }
                 @Override public ListenableFuture<androidx.media3.session.SessionResult> onCustomCommand(MediaSession s,MediaSession.ControllerInfo c,androidx.media3.session.SessionCommand command,android.os.Bundle args){
                     if((AUDIO_OUTPUTS.equals(command.customAction)||SELECT_AUDIO_OUTPUT.equals(command.customAction))&&getPackageName().equals(c.getPackageName())){
@@ -64,11 +67,22 @@ public final class PlaybackService extends MediaSessionService {
                             return Futures.immediateFuture(new androidx.media3.session.SessionResult(androidx.media3.session.SessionResult.RESULT_SUCCESS,result));
                         }catch(Exception e){android.os.Bundle result=new android.os.Bundle();result.putString("message",e instanceof IllegalArgumentException?e.getMessage():"Could not update equalizer settings.");return Futures.immediateFuture(new androidx.media3.session.SessionResult(androidx.media3.session.SessionError.ERROR_BAD_VALUE,result));}
                     }
+                    if(SEEK_STREAM.equals(command.customAction)&&getPackageName().equals(c.getPackageName())){
+                        try{
+                            long targetMs=Math.max(0L,args.getLong("position",0L));
+                            seekStream(targetMs);
+                            android.os.Bundle result=new android.os.Bundle();
+                            result.putLong("streamOffsetMs",streamOffsetMs);
+                            result.putString("streamOffsetMediaId",offsetMediaId);
+                            return Futures.immediateFuture(new androidx.media3.session.SessionResult(androidx.media3.session.SessionResult.RESULT_SUCCESS,result));
+                        }catch(Exception e){return Futures.immediateFuture(new androidx.media3.session.SessionResult(androidx.media3.session.SessionError.ERROR_BAD_VALUE));}
+                    }
                     if(PLAY_QUEUE.equals(command.customAction)&&getPackageName().equals(c.getPackageName())){
                         try{ArrayList<String> ids=args.getStringArrayList("ids");int index=args.getInt("index",0);if(ids==null||ids.isEmpty()||ids.size()>10000||index<0||index>=ids.size())throw new IllegalArgumentException("Invalid queue");ArrayList<MediaItem> items=new ArrayList<>();
                             for(String id:ids){Track t=Library.get(PlaybackService.this).track(id);MediaItem item=NetworkSources.item(PlaybackService.this,t);if(item==null)throw new IllegalArgumentException("Song unavailable");items.add(item);}
                             // Replace an explicitly selected album on the actual player, not an
                             // optimistic controller timeline; reset the old decoder/audio sink.
+                            publishStreamOffset(0L,"");
                             player.stop();player.clearMediaItems();player.setMediaItems(items,index,0);player.prepare();player.play();
                             return Futures.immediateFuture(new androidx.media3.session.SessionResult(androidx.media3.session.SessionResult.RESULT_SUCCESS));
                         }catch(Exception e){return Futures.immediateFuture(new androidx.media3.session.SessionResult(androidx.media3.session.SessionError.ERROR_BAD_VALUE));}
@@ -91,6 +105,10 @@ public final class PlaybackService extends MediaSessionService {
         audioEqualizer=new AudioEqualizer(this,player,()->{if(audioEqualizer!=null)try{android.os.Bundle extras=new android.os.Bundle(session.getSessionExtras());extras.putString("equalizer",audioEqualizer.snapshot().toString());session.setSessionExtras(extras);}catch(Exception ignored){}});
         restore();
         player.addListener(new Player.Listener(){@Override public void onEvents(Player p,Player.Events events){save();}
+            @Override public void onMediaItemTransition(MediaItem mediaItem,int reason){
+                String nextId=mediaItem==null?"":mediaItem.mediaId;
+                if(!nextId.equals(offsetMediaId)&&streamOffsetMs!=0L)publishStreamOffset(0L,"");
+            }
             @Override public void onPlaybackStateChanged(int playbackState){if(playbackState==Player.STATE_ENDED&&player.getPlayWhenReady())advanceAlbum(1,true);}
         });
         handler.postDelayed(checkpoint,5000);
@@ -110,6 +128,42 @@ public final class PlaybackService extends MediaSessionService {
                 if(nextItems.isEmpty()){if(direction<0)player.seekTo(0);return;}player.setMediaItems(nextItems,AlbumPlaybackPolicy.trackIndex(direction,nextItems.size()),0);player.prepare();player.play();
             });
         });
+    }
+
+    private void publishStreamOffset(long offsetMs,String mediaId){
+        streamOffsetMs=Math.max(0L,offsetMs);offsetMediaId=mediaId==null?"":mediaId;
+        if(session!=null)try{android.os.Bundle extras=new android.os.Bundle(session.getSessionExtras());extras.putLong("streamOffsetMs",streamOffsetMs);extras.putString("streamOffsetMediaId",offsetMediaId);session.setSessionExtras(extras);}catch(Exception ignored){}
+    }
+
+    /** Seek either directly (byte-range stream) or via server-side offset for transcoded Navidrome streams. */
+    private void seekStream(long targetMs){
+        if(player==null)return;
+        MediaItem current=player.getCurrentMediaItem();
+        if(current==null)return;
+        long duration=player.getDuration();
+        if(streamOffsetMs==0L&&player.isCurrentMediaItemSeekable()&&duration!=C.TIME_UNSET&&duration>0){
+            player.seekTo(Math.min(targetMs,duration));
+            return;
+        }
+        Track track=Library.get(this).track(current.mediaId);
+        if(track==null||!track.source.startsWith("navidrome:")){
+            player.seekTo(duration!=C.TIME_UNSET&&duration>0?Math.min(targetMs,duration):targetMs);
+            return;
+        }
+        long clamped=track.duration>0?Math.min(targetMs,Math.max(0L,track.duration-1000L)):targetMs;
+        int offsetSec=(int)(clamped/1000L);
+        MediaItem base=NetworkSources.item(this,track);
+        if(base==null||base.localConfiguration==null)return;
+        android.net.Uri.Builder uri=base.localConfiguration.uri.buildUpon();
+        if(offsetSec>0)uri.appendQueryParameter("offset",String.valueOf(offsetSec));
+        MediaItem offsetItem=base.buildUpon().setUri(uri.build()).build();
+        int idx=player.getCurrentMediaItemIndex();
+        boolean wasPlaying=player.getPlayWhenReady();
+        publishStreamOffset(offsetSec*1000L,current.mediaId);
+        player.replaceMediaItem(idx,offsetItem);
+        player.seekTo(idx,0L);
+        player.prepare();
+        player.setPlayWhenReady(wasPlaying);
     }
 
     private void restore(){
