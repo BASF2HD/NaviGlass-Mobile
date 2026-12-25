@@ -337,6 +337,7 @@ const CAPTION_FONT_STORAGE_KEY = "naviglass-caption-font-sizes";
 const CAPTION_FONT_MIN = 10;
 const CAPTION_FONT_MAX = 80;
 const clampCaptionFont = value => Math.max(CAPTION_FONT_MIN, Math.min(CAPTION_FONT_MAX, Math.round(Number(value) || 20)));
+const currentOrientationKey = () => (innerWidth > innerHeight && innerHeight < 600 ? "landscape" : "portrait");
 
 function getAutoCaptionFontSizes() {
   const landscape = innerWidth > innerHeight && innerHeight < 600;
@@ -357,41 +358,60 @@ function getAutoCaptionFontSizes() {
   return { title, artist, album };
 }
 
-let captionFontMode = "auto";
-let captionFontSizes = (() => {
+function defaultFontProfile() { return { mode: "auto", title: 20, artist: 13, album: 12 }; }
+
+function parseFontProfile(raw) {
+  if (!raw || typeof raw !== "object" || raw.mode !== "custom") return defaultFontProfile();
+  return {
+    mode: "custom",
+    title: clampCaptionFont(raw.title),
+    artist: clampCaptionFont(raw.artist),
+    album: clampCaptionFont(raw.album),
+  };
+}
+
+const captionFontProfiles = (() => {
+  const profiles = { portrait: defaultFontProfile(), landscape: defaultFontProfile() };
   try {
     const saved = JSON.parse(localStorage.getItem(CAPTION_FONT_STORAGE_KEY) || "null");
-    if (saved && typeof saved === "object" && saved.mode === "custom") {
-      captionFontMode = "custom";
-      return {
-        title: clampCaptionFont(saved.title),
-        artist: clampCaptionFont(saved.artist),
-        album: clampCaptionFont(saved.album),
-      };
+    if (saved && typeof saved === "object") {
+      if (saved.portrait || saved.landscape) {
+        profiles.portrait = parseFontProfile(saved.portrait);
+        profiles.landscape = parseFontProfile(saved.landscape);
+      } else if (saved.mode === "custom") {
+        // Migrate earlier single-profile custom values to portrait so landscape stays cleanly proportioned.
+        profiles.portrait = parseFontProfile(saved);
+      }
     }
   } catch {}
-  return getAutoCaptionFontSizes();
+  return profiles;
 })();
 
+function activeFontProfile() { return captionFontProfiles[currentOrientationKey()]; }
+
 function getEffectiveCaptionFontSizes() {
-  return captionFontMode === "custom" ? captionFontSizes : getAutoCaptionFontSizes();
+  const profile = activeFontProfile();
+  return profile.mode === "custom"
+    ? { title: profile.title, artist: profile.artist, album: profile.album }
+    : getAutoCaptionFontSizes();
 }
 
 function saveCaptionFontSettings() {
   try {
-    localStorage.setItem(
-      CAPTION_FONT_STORAGE_KEY,
-      JSON.stringify({ mode: captionFontMode, ...getEffectiveCaptionFontSizes() }),
-    );
+    localStorage.setItem(CAPTION_FONT_STORAGE_KEY, JSON.stringify(captionFontProfiles));
   } catch {}
 }
+
+let refreshCaptionFontUI = null;
 
 function mountCaptionFontSettings(parent) {
   const section = document.createElement("section");
   section.className = "captionFontSettings";
   const render = () => {
+    if (!section.isConnected) return;
+    const profile = activeFontProfile();
     const sizes = getEffectiveCaptionFontSizes();
-    const isAuto = captionFontMode === "auto";
+    const isAuto = profile.mode === "auto";
     section.replaceChildren();
     const head = document.createElement("div");
     head.className = "captionFontRow";
@@ -404,8 +424,7 @@ function mountCaptionFontSettings(parent) {
     autoBtn.setAttribute("aria-pressed", String(isAuto));
     autoBtn.textContent = isAuto ? "Auto" : "Auto (Reset)";
     autoBtn.onclick = () => {
-      captionFontMode = "auto";
-      captionFontSizes = getAutoCaptionFontSizes();
+      captionFontProfiles[currentOrientationKey()] = defaultFontProfile();
       saveCaptionFontSettings();
       render();
       caption();
@@ -434,8 +453,7 @@ function mountCaptionFontSettings(parent) {
       down.setAttribute("aria-label", `Decrease ${label} font size`);
       down.onclick = () => {
         const base = getEffectiveCaptionFontSizes();
-        captionFontMode = "custom";
-        captionFontSizes = { ...base, [key]: clampCaptionFont(base[key] - 2) };
+        captionFontProfiles[currentOrientationKey()] = { mode: "custom", ...base, [key]: clampCaptionFont(base[key] - 2) };
         saveCaptionFontSettings();
         render();
         caption();
@@ -451,8 +469,7 @@ function mountCaptionFontSettings(parent) {
       up.setAttribute("aria-label", `Increase ${label} font size`);
       up.onclick = () => {
         const base = getEffectiveCaptionFontSizes();
-        captionFontMode = "custom";
-        captionFontSizes = { ...base, [key]: clampCaptionFont(base[key] + 2) };
+        captionFontProfiles[currentOrientationKey()] = { mode: "custom", ...base, [key]: clampCaptionFont(base[key] + 2) };
         saveCaptionFontSettings();
         render();
         caption();
@@ -462,8 +479,9 @@ function mountCaptionFontSettings(parent) {
       section.append(row);
     }
   };
-  render();
   parent.append(section);
+  refreshCaptionFontUI = render;
+  render();
 }
 
 function caption() {
@@ -488,53 +506,80 @@ function caption() {
   $("albumPosition").textContent = albumIndex + 1 + " / " + albums.length;
   const immersiveNow = document.body.classList.contains("immersive");
   const landscape = innerWidth > innerHeight && innerHeight < 600;
+  const isPortraitMobile = innerWidth <= 767 && innerHeight > innerWidth;
   const captionGap = landscape ? 4 : 8;
-  const effectiveSizes = getEffectiveCaptionFontSizes();
-  const autoTitleSize = effectiveSizes.title;
-  const autoSubtitleSize = effectiveSizes.artist;
-  const autoAlbumLineSize = effectiveSizes.album;
-  const estimatedCaptionH =
-    Math.ceil(autoTitleSize * 1.15) +
-    Math.ceil(autoSubtitleSize * 1.2) +
-    Math.ceil(autoAlbumLineSize * 1.2) +
-    12;
+  const controlsTop = $("controls").getBoundingClientRect().top || (innerHeight - 110);
   const bottomReserve = immersiveNow ? Math.max(12, Math.round(innerHeight * 0.03)) : captionGap;
-  flow.setCaptionReserveHeight(estimatedCaptionH + captionGap + bottomReserve);
+  const bottomFloor = immersiveNow ? innerHeight - bottomReserve : controlsTop;
 
-  const bounds = flow.getActiveCoverBounds();
+  const effectiveSizes = getEffectiveCaptionFontSizes();
+  const titleSize = effectiveSizes.title;
+  const subtitleSize = effectiveSizes.artist;
+  const albumLineSize = effectiveSizes.album;
+  const rawCaptionH =
+    Math.ceil(titleSize * 1.15) +
+    Math.ceil(subtitleSize * 1.2) +
+    ($("trackAlbum").hidden ? 0 : Math.ceil(albumLineSize * 1.2)) +
+    12;
+  const captionBudget = Math.max(36, Math.floor(bottomFloor * (landscape ? 0.24 : 0.38)));
+  const targetCaptionH = Math.min(rawCaptionH, captionBudget);
+  flow.setCaptionReserveHeight(targetCaptionH + captionGap + bottomReserve);
+
+  const metrics = flow.getCenterCoverMetrics();
+  if (Math.abs(metrics.offsetY - metrics.defaultOffsetY) > 0.01) {
+    flow.setNaviGlassPlayerOffsetY(metrics.defaultOffsetY);
+  }
+
+  let bounds = flow.getActiveCoverBounds();
   if (bounds) {
+    fitChrome(bounds);
+    const stripHeight = Math.max(26, Math.round($("playbackStrip").getBoundingClientRect().height || 32));
+    const desiredTopMargin = isPortraitMobile ? 12 : 4;
+    const stripGap = isPortraitMobile ? 8 : 4;
+    const minCoverTop = desiredTopMargin + stripHeight + stripGap;
+    const maxCoverBottom = bottomFloor - captionGap - targetCaptionH - captionGap;
+
+    for (let pass = 0; pass < 3; pass += 1) {
+      const coverH = bounds.height;
+      const freeVertical = (maxCoverBottom - coverH) - minCoverTop;
+      const extraTopOffset = isPortraitMobile && freeVertical > 0
+        ? Math.round(freeVertical * 0.35)
+        : 0;
+      const targetCoverTop = Math.max(minCoverTop, minCoverTop + extraTopOffset);
+      const targetCoverBottom = targetCoverTop + coverH;
+      const deltaPx = bounds.bottom - targetCoverBottom;
+      if (Math.abs(deltaPx) <= 1.5) break;
+      const curOffset = flow.getCenterCoverMetrics().offsetY;
+      const probe = 0.1;
+      const y1 = flow.worldToScreenY(curOffset);
+      const y2 = flow.worldToScreenY(curOffset + probe);
+      if (y1 == null || y2 == null || Math.abs(y1 - y2) < 0.01) break;
+      const pxPerUnit = (y1 - y2) / probe;
+      if (Math.abs(pxPerUnit) < 0.01) break;
+      if (!flow.setNaviGlassPlayerOffsetY(curOffset + deltaPx / pxPerUnit)) break;
+      bounds = flow.getActiveCoverBounds() || bounds;
+    }
+
     document.documentElement.style.setProperty(
       "--chrome-width",
       Math.min(bounds.width, innerWidth - 20) + "px",
     );
     fitChrome(bounds);
-    const titleSize = autoTitleSize;
-    const subtitleSize = autoSubtitleSize;
     $("caption").style.setProperty("--title-size", titleSize + "px");
     $("caption").style.setProperty("--subtitle-size", subtitleSize + "px");
-    $("caption").style.setProperty("--album-line-size", autoAlbumLineSize + "px");
+    $("caption").style.setProperty("--album-line-size", albumLineSize + "px");
     $("caption").style.width =
       Math.min(Math.max(bounds.width, landscape ? 280 : 0), $("scene").clientWidth - 32) + "px";
-    const panel = $("caption"),
-      controlsTop = $("controls").getBoundingClientRect().top;
+    const panel = $("caption");
     const minimumTop = bounds.bottom + captionGap;
-    const bottomFloor = immersiveNow ? innerHeight - bottomReserve : controlsTop;
     const available = Math.max(30, bottomFloor - minimumTop - captionGap);
-    if (captionFontMode === "auto" && panel.offsetHeight > available) {
+    if (panel.offsetHeight > available) {
       const scale = available / panel.offsetHeight;
-      panel.style.setProperty(
-        "--title-size",
-        Math.max(13, Math.floor(titleSize * scale)) + "px",
-      );
-      panel.style.setProperty(
-        "--subtitle-size",
-        Math.max(11, Math.floor(subtitleSize * scale)) + "px",
-      );
-      panel.style.setProperty("--album-line-size", Math.max(10, Math.floor(autoAlbumLineSize * scale)) + "px");
+      panel.style.setProperty("--title-size", Math.max(12, Math.floor(titleSize * scale)) + "px");
+      panel.style.setProperty("--subtitle-size", Math.max(10, Math.floor(subtitleSize * scale)) + "px");
+      panel.style.setProperty("--album-line-size", Math.max(10, Math.floor(albumLineSize * scale)) + "px");
     }
-    const nearCover =
-      immersiveNow ||
-      (innerWidth < 700 && innerHeight > innerWidth);
+    const nearCover = immersiveNow || isPortraitMobile;
     const bottomLimit = bottomFloor - panel.offsetHeight - captionGap;
     const preferredTop = nearCover ? minimumTop : Math.max(minimumTop, bottomLimit);
     panel.style.top = Math.max(0, Math.min(preferredTop, bottomLimit)) + "px";
@@ -563,14 +608,16 @@ flow.onSnap(() => {
   caption();
   positionDrawer();
 });
-window.addEventListener("resize", () =>
+const handleViewportChange = () =>
   setTimeout(() => {
     caption();
+    refreshCaptionFontUI?.();
     positionDrawer();
     positionBrowse();
     positionVolumePopover();
-  }, 180),
-);
+  }, 180);
+window.addEventListener("resize", handleViewportChange);
+window.addEventListener("orientationchange", handleViewportChange);
 listen("catalog", (data) => {
   document.body.classList.remove("libraryLoading");
   rememberCollection();
