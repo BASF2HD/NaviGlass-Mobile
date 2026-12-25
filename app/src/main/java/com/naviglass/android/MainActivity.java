@@ -99,7 +99,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
             }catch(Exception e){event("error",new JSONObject(),friendly(e));}
         });
         controllerFuture=new MediaController.Builder(this,new SessionToken(this,new ComponentName(this,PlaybackService.class))).setListener(new MediaController.Listener(){
-            @Override public void onExtrasChanged(MediaController controller,Bundle extras){try{if(extras.containsKey("audioOutputs"))event("audioOutputs",new JSONObject(extras.getString("audioOutputs")),"");}catch(Exception ignored){}}
+            @Override public void onExtrasChanged(MediaController controller,Bundle extras){try{if(extras.containsKey("audioOutputs"))event("audioOutputs",new JSONObject(extras.getString("audioOutputs")),"");if(extras.containsKey("equalizer"))event("equalizer",new JSONObject(extras.getString("equalizer")),"");}catch(Exception ignored){}}
         }).buildAsync();
         controllerFuture.addListener(()->{try{player=controllerFuture.get();player.addListener(new Player.Listener(){
             @Override public void onEvents(Player p,Player.Events events){state();}
@@ -149,6 +149,18 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
                 String outputCommand=action.equals("audioOutputSelect")?PlaybackService.SELECT_AUDIO_OUTPUT:PlaybackService.AUDIO_OUTPUTS;
                 ListenableFuture<androidx.media3.session.SessionResult> outputResult=player.sendCustomCommand(new androidx.media3.session.SessionCommand(outputCommand,Bundle.EMPTY),outputArgs);
                 outputResult.addListener(()->{try{androidx.media3.session.SessionResult result=outputResult.get();if(result.resultCode!=androidx.media3.session.SessionResult.RESULT_SUCCESS)throw new IllegalArgumentException(result.extras.getString("message","Audio output selection is unavailable"));respond(id,new JSONObject(result.extras.getString("audioOutputs")));}catch(Exception e){failure(id,e);}},getMainExecutor());break;
+            case "equalizerGet":case "equalizerUpdate":
+                requirePlayer();Bundle eqArgs=new Bundle();
+                if(action.equals("equalizerUpdate")){
+                    eqArgs.putString("op",request.optString("op"));
+                    eqArgs.putInt("band",request.optInt("band",-1));
+                    eqArgs.putFloat("value",(float)request.optDouble("value",0.0));
+                    eqArgs.putString("presetId",request.optString("presetId"));
+                    eqArgs.putString("name",request.optString("name"));
+                }
+                String eqCommand=action.equals("equalizerUpdate")?PlaybackService.EQUALIZER_UPDATE:PlaybackService.EQUALIZER_GET;
+                ListenableFuture<androidx.media3.session.SessionResult> eqResult=player.sendCustomCommand(new androidx.media3.session.SessionCommand(eqCommand,Bundle.EMPTY),eqArgs);
+                eqResult.addListener(()->{try{androidx.media3.session.SessionResult result=eqResult.get();if(result.resultCode!=androidx.media3.session.SessionResult.RESULT_SUCCESS)throw new IllegalArgumentException(result.extras.getString("message","Equalizer is unavailable"));respond(id,new JSONObject(result.extras.getString("equalizer")));}catch(Exception e){failure(id,e);}},getMainExecutor());break;
             case "serverManage":
                 Uri management = Uri.parse(request.getString("url"));
                 if (!"https".equalsIgnoreCase(management.getScheme()) || management.getHost() == null ||

@@ -6,9 +6,9 @@ A dedicated Android music player with NaviGlass's black Cover Flow, reflections,
 
 This is a public early release, distributed directly from GitHub rather than Google Play. The app name is **NaviGlass**; Android identifies the current platform, not the product name. This mobile repository hosts the Android APK; iOS is planned next. Development stays separate from the original NaviGlassPlayer and PiTunes apps.
 
-**Download: [Android 0.2.9 APK](https://github.com/BASF2HD/NaviGlass-Mobile/releases/download/v0.2.9/NaviGlass-Android-0.2.9.apk)** · **[Latest release and checksum](https://github.com/BASF2HD/NaviGlass-Mobile/releases/latest)**. Android 10+ is required.
+**Download: [Android 0.2.10 APK](https://github.com/BASF2HD/NaviGlass-Mobile/releases/download/v0.2.10/NaviGlass-Android-0.2.10.apk)** · **[Latest release and checksum](https://github.com/BASF2HD/NaviGlass-Mobile/releases/latest)**. Android 10+ is required.
 
-**Current status: 0.2.9 Android release (`versionCode 12`).** Adds the shared server management screen for music sources, users, and collection backups. All Songs and Favourite are independent from Group by album. Grouping the full library uses the cached album index, and toggling grouping resets song pagination. The songs drawer also accepts taps on the duration in portrait and landscape. Includes the 0.2.7 Cover Flow improvements. Signed with the established NaviGlass development key.
+**Current status: 0.2.10 Android release (`versionCode 13`).** Adds a built-in native 10-band graphic equalizer (`DynamicsProcessing`, 31 Hz – 16 kHz, ±12 dB, preamp, transparent 0 dBFS limiter, 7 built-in presets, custom presets, and a quick On/Off toggle in Settings alongside the Equalizer popup dialog). Includes the 0.2.9 server management screen, independent song grouping, and 0.2.7 Cover Flow improvements. Signed with the established NaviGlass development key.
 
 <img src="docs/screenshots/portrait.png" alt="Portrait player with synthetic albums" width="300">
 
@@ -76,11 +76,11 @@ Open **Settings → Audio output / USB DAC**. Choose a connected USB DAC or anot
 
 This is a preferred system output, subject to Android routing policy. It does not enable exclusive or bit-perfect playback. Physical phone/DAC routing still needs a hardware check. The emulator verifies the actual Settings → native command path, selection of a real emulator output, unchanged/advancing playback, invalid-device rejection, Activity recreation and an actual playback-service restart. JVM checks cover DAC identity changes, reconnection and ambiguous devices.
 
-## Install NaviGlass 0.2.9
+## Install NaviGlass 0.2.10
 
-Download the APK and optional SHA-256 checksum from the [0.2.9 GitHub release](https://github.com/BASF2HD/NaviGlass-Mobile/releases/tag/v0.2.9).
+Download the APK and optional SHA-256 checksum from the [0.2.10 GitHub release](https://github.com/BASF2HD/NaviGlass-Mobile/releases/tag/v0.2.10).
 
-1. Transfer **NaviGlass-Android-0.2.9.apk** from the GitHub release to your phone. It updates earlier APKs signed with the established development key. The CI-signed 0.2.7 APK uses a different key and requires removal before this APK can be installed. Removing the app deletes its on-device settings and local app data.
+1. Transfer **NaviGlass-Android-0.2.10.apk** from the GitHub release to your phone. It updates earlier APKs signed with the established development key. The CI-signed 0.2.7 APK uses a different key and requires removal before this APK can be installed. Removing the app deletes its on-device settings and local app data.
 2. Open it and permit installation from that source if Android asks. It is development-signed; device compatibility and production distribution remain under development.
 3. Choose local device music/folder, or connect Navidrome in Settings. Credentials must be entered on the device; none are preloaded.
 4. Swipe covers or use the browse slider. Open an album drawer and select a song.

@@ -2,6 +2,7 @@ import * as flow from "./renderer.js";
 import { request, listen } from "./bridge.js";
 import { icon } from "./icons.js";
 import { mountAudioOutputSettings } from "./audio-output-settings.js";
+import { mountEqualizerMenuRow, renderEqualizerModal } from "./equalizer-settings.js";
 const $ = (id) => document.getElementById(id),
   native = Boolean(window.nativeBridge);
 let albums = [],
@@ -1936,6 +1937,7 @@ async function settingsPage(epoch) {
   logo.append(image, name);
   body.append(logo);
   mountAudioOutputSettings(body, { native, active: () => activeView === "settings" && epoch === viewEpoch });
+  mountEqualizerMenuRow(body, { native, openModal: openEqualizer });
   const actions = document.createElement("div");
   actions.className = "sourceButtons";
   actions.append(
@@ -1972,6 +1974,10 @@ async function settingsPage(epoch) {
   hint.textContent =
     "Use your public HTTPS Navidrome address; a publicly accessible server does not require Tailscale. Android logins are encrypted with Keystore. Navidrome favourites sync with your server. Server playlists and saved stations are imported; new playlists and directory-station saves stay on this device. This browser preview is for UI review and does not use server credentials.";
   body.append(hint);
+}
+function openEqualizer() {
+  openPanel("Equalizer", "connect");
+  renderEqualizerModal($("panelBody"), { native });
 }
 function manageServer(connectedUrl) {
   openPanel("Manage server", "connect");
