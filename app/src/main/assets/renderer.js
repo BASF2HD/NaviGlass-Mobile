@@ -551,9 +551,7 @@ function _computeLayoutForViewport(width, height) {
         availH = Math.max(100, safeH - baseChrome);
     }
 
-    // In portrait mode, prioritize a larger square cover (94–96% width) rather than showing wider side-cover slivers.
-    const widthFill = safeH > safeW ? (fullscreen ? 0.96 : 0.94) : 0.88;
-    const maxAvailHForWidth = Math.floor((safeW * widthFill) / projectedWidthPerAvailH);
+    const maxAvailHForWidth = Math.floor((safeW * 0.88) / projectedWidthPerAvailH);
     if (maxAvailHForWidth > 0 && availH > maxAvailHForWidth) {
         availH = Math.max(90, maxAvailHForWidth);
     }
