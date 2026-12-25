@@ -1938,7 +1938,7 @@ async function settingsPage(epoch) {
     button("Refresh local source", () => call("rescan")),
     button("Local library", () => call("serverLocal")),
     button("Connect Navidrome", connectServer),
-    button("Manage music sources & backups", () => manageServer(data?.url)),
+    button("Sources & Backups", () => manageServer(data?.url)),
   );
   if (data?.connected) {
     actions.append(
@@ -1961,11 +1961,6 @@ async function settingsPage(epoch) {
     body.append(p);
   }
   body.append(actions);
-  const hint = document.createElement("p");
-  hint.className = "hint";
-  hint.textContent =
-    "Use your public HTTPS Navidrome address; a publicly accessible server does not require Tailscale. Android logins are encrypted with Keystore. Navidrome favourites sync with your server. Server playlists and saved stations are imported; new playlists and directory-station saves stay on this device. This browser preview is for UI review and does not use server credentials.";
-  body.append(hint);
 }
 function openEqualizer() {
   openPanel("Equalizer", "equalizer");

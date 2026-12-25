@@ -188,14 +188,11 @@ export function renderEqualizerModal(container, { native }) {
   const saveBtn = makeBtn("Save preset…");
   const deleteBtn = makeBtn("Delete preset");
 
-  const hint = document.createElement("p");
-  hint.className = "hint";
-  hint.textContent = "Use Preamp to adjust overall level; a transparent 0 dBFS limiter prevents clipping on strong boosts.";
   const status = document.createElement("p");
   status.className = "hint";
   status.setAttribute("role", "status");
 
-  root.append(header, presetLabel, presetSelect, bandsRow, preampRow, actions, hint, status);
+  root.append(header, presetLabel, presetSelect, bandsRow, preampRow, actions, status);
   container.append(root);
 
   let flash = "";

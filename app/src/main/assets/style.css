@@ -433,7 +433,8 @@ input[type="range"] {
 }
 .sourceButtons button {
   border: 1px solid #ffffff20;
-  padding: 9px 12px;
+  padding: 8px 10px;
+  font-size: 12.5px;
   flex: 1;
   min-width: 140px;
 }
@@ -766,8 +767,11 @@ body:not(.coverView) #playbackStrip {
 .equalizerQuickToggle { flex: 0 0 auto; min-width: 58px; min-height: 44px; border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 6px; background: rgba(255, 255, 255, 0.05); font-family: inherit; font-size: 14px; font-weight: 700; }
 .equalizerQuickToggle.is-active { background: rgba(255, 255, 255, 0.22); border-color: rgba(255, 255, 255, 0.42); color: #ffffff; }
 dialog#panel.equalizerDialog { width: min(560px, calc(100vw - 16px)); max-height: 92dvh; }
-dialog#panel.equalizerDialog #panelBody { max-height: calc(92dvh - 54px); padding: 14px 12px 16px; }
-.equalizerPanel { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+dialog#panel.equalizerDialog .panelHead { padding: 4px 10px; min-height: 36px; }
+dialog#panel.equalizerDialog .panelHead h2 { font-size: 15px; line-height: 1.2; }
+dialog#panel.equalizerDialog .panelHead button { min-width: 32px; min-height: 32px; padding: 4px; }
+dialog#panel.equalizerDialog #panelBody { max-height: calc(92dvh - 40px); padding: 10px 12px 12px; }
+.equalizerPanel { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .equalizerHeader { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .equalizerHeaderLabel { font-size: 15px; font-weight: 600; }
 .equalizerFieldLabel { font-size: 12px; color: rgba(200, 206, 224, 0.78); font-weight: 600; margin: 0; }
@@ -823,6 +827,7 @@ input[type="range"].equalizerPreampSlider::-webkit-slider-thumb { margin-top: ca
 .equalizerActions { display: flex; gap: 6px; flex-wrap: nowrap; }
 .equalizerActions button { flex: 1 1 auto; min-width: 0; min-height: 42px; border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 6px; background: rgba(255, 255, 255, 0.05); font-family: inherit; font-size: 13px; font-weight: 600; padding: 6px 8px; }
 .equalizerPanel .hint { margin: 0; overflow-wrap: anywhere; }
+.equalizerPanel .hint:empty { display: none; }
 .rememberLogin input {
   width: 18px;
   height: 18px;
@@ -1132,6 +1137,7 @@ input[type="range"].equalizerPreampSlider::-webkit-slider-thumb { margin-top: ca
 .browsePopover .sourceButtons button {
   min-width: 110px;
   padding: 7px;
+  font-size: 12px;
 }
 .browsePopover .trackLabel strong {
   font-size: 12px;
