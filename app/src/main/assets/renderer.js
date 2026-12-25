@@ -234,6 +234,14 @@ export function setCaptionReserveHeight(reservePx) {
     return true;
 }
 
+export function refreshLayout() {
+    if (_container && camera && webglRenderer && engine) {
+        _handleResize(_container);
+        return true;
+    }
+    return false;
+}
+
 export function setNaviGlassPlayerOffsetY(nextOffsetY) {
     if (!Number.isFinite(nextOffsetY) || !currentLayout) {
         return false;
@@ -263,6 +271,48 @@ export function worldToScreenX(worldX) {
     const vec = new THREE.Vector3(worldX, currentLayout.centerYWorld + yOffsetDeltaWorld, -currentLayout.centerZWorld);
     vec.project(camera);
     return (vec.x * 0.5 + 0.5) * webglRenderer.domElement.clientWidth;
+}
+
+export function getProjectedCenterCoverBounds() {
+    if (!camera || !webglRenderer || !currentLayout) {
+        return null;
+    }
+    const rect = webglRenderer.domElement.getBoundingClientRect();
+    const viewW = rect.width || currentLayout.viewW;
+    const viewH = rect.height || currentLayout.viewH;
+    const cx = currentLayout.cameraEyeX;
+    const cy = currentLayout.centerYWorld + yOffsetDeltaWorld;
+    const cz = -currentLayout.centerZWorld;
+    const halfW = currentLayout.planeW * 0.5;
+    const halfH = currentLayout.planeH * 0.5;
+    const corners = [
+        [cx - halfW, cy - halfH],
+        [cx + halfW, cy - halfH],
+        [cx + halfW, cy + halfH],
+        [cx - halfW, cy + halfH],
+    ];
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    for (let i = 0; i < 4; i += 1) {
+        const pt = coverMetricsCorners[i];
+        pt.set(corners[i][0], corners[i][1], cz);
+        pt.project(camera);
+        const vx = (pt.x * 0.5 + 0.5) * viewW;
+        const vy = (-pt.y * 0.5 + 0.5) * viewH;
+        minX = Math.min(minX, vx);
+        maxX = Math.max(maxX, vx);
+        minY = Math.min(minY, vy);
+        maxY = Math.max(maxY, vy);
+    }
+    return {
+        left: minX,
+        right: maxX,
+        top: minY,
+        bottom: maxY,
+        width: maxX - minX,
+        height: maxY - minY,
+        centerX: (minX + maxX) / 2,
+        centerY: (minY + maxY) / 2,
+    };
 }
 
 export function getActiveCoverBounds() {
@@ -441,13 +491,15 @@ function _isFullscreenPlayerActive() {
     );
 }
 
-function _measureTopPlaybackClearancePx(safeH) {
+function _measureTopPlaybackClearancePx(safeH, safeW) {
+    const portrait = safeH > safeW;
+    const fullscreen = _isFullscreenPlayerActive();
     const stripEl = document.getElementById("playbackStrip");
     const rect = stripEl?.getBoundingClientRect();
-    if (rect && rect.height > 0 && rect.bottom > 0) {
-        return Math.round(rect.bottom + 8);
-    }
-    return Math.round(_clamp(safeH * 0.08, 42, 64));
+    const stripH = rect && rect.height > 0 ? Math.round(_clamp(rect.height, 24, 42)) : (portrait ? 34 : 26);
+    const topMargin = portrait ? (fullscreen ? 12 : 8) : 4;
+    const gap = portrait ? 6 : 4;
+    return topMargin + stripH + gap;
 }
 
 function _computeDefaultTopShiftWorld(layout, topClearancePx) {
@@ -480,7 +532,7 @@ function _computeLayoutForViewport(width, height) {
         }
     }
 
-    const topClearancePx = _measureTopPlaybackClearancePx(safeH);
+    const topClearancePx = _measureTopPlaybackClearancePx(safeH, safeW);
     const ratio = fullscreen ? 19.0 / 30.0 : 2.0 / 3.0;
     const f = 1.0 / Math.tan((COVERFLOW_CONSTANTS.FOV_Y_DEG * Math.PI) / 360.0);
     const centerZ = 1.0 + (COVERFLOW_CONSTANTS.CENTER_Z_UNITS * COVERFLOW_CONSTANTS.Z_RANGE) / COVERFLOW_CONSTANTS.Z_MAX;
@@ -499,7 +551,9 @@ function _computeLayoutForViewport(width, height) {
         availH = Math.max(100, safeH - baseChrome);
     }
 
-    const maxAvailHForWidth = Math.floor((safeW * 0.88) / projectedWidthPerAvailH);
+    // In portrait mode, prioritize a larger square cover (94–96% width) rather than showing wider side-cover slivers.
+    const widthFill = safeH > safeW ? (fullscreen ? 0.96 : 0.94) : 0.88;
+    const maxAvailHForWidth = Math.floor((safeW * widthFill) / projectedWidthPerAvailH);
     if (maxAvailHForWidth > 0 && availH > maxAvailHForWidth) {
         availH = Math.max(90, maxAvailHForWidth);
     }

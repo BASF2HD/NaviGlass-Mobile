@@ -516,34 +516,32 @@ function caption() {
   const titleSize = effectiveSizes.title;
   const subtitleSize = effectiveSizes.artist;
   const albumLineSize = effectiveSizes.album;
+  // Always reserve for all 3 lines so scrolling between 2-line albums and 3-line songs never shifts the cover.
   const rawCaptionH =
     Math.ceil(titleSize * 1.15) +
     Math.ceil(subtitleSize * 1.2) +
-    ($("trackAlbum").hidden ? 0 : Math.ceil(albumLineSize * 1.2)) +
+    Math.ceil(albumLineSize * 1.2) +
     12;
   const captionBudget = Math.max(36, Math.floor(bottomFloor * (landscape ? 0.24 : 0.38)));
   const targetCaptionH = Math.min(rawCaptionH, captionBudget);
   flow.setCaptionReserveHeight(targetCaptionH + captionGap + bottomReserve);
 
-  const metrics = flow.getCenterCoverMetrics();
-  if (Math.abs(metrics.offsetY - metrics.defaultOffsetY) > 0.01) {
-    flow.setNaviGlassPlayerOffsetY(metrics.defaultOffsetY);
-  }
-
-  let bounds = flow.getActiveCoverBounds();
+  // Use animation-independent projected bounds and never reset offsetY back to defaultOffsetY mid-scroll.
+  let bounds = flow.getProjectedCenterCoverBounds() || flow.getActiveCoverBounds();
   if (bounds) {
     fitChrome(bounds);
     const stripHeight = Math.max(26, Math.round($("playbackStrip").getBoundingClientRect().height || 32));
-    const desiredTopMargin = isPortraitMobile ? 12 : 4;
-    const stripGap = isPortraitMobile ? 8 : 4;
+    const desiredTopMargin = isPortraitMobile ? (immersiveNow ? 10 : 8) : 4;
+    const stripGap = isPortraitMobile ? 6 : 4;
     const minCoverTop = desiredTopMargin + stripHeight + stripGap;
     const maxCoverBottom = bottomFloor - captionGap - targetCaptionH - captionGap;
 
     for (let pass = 0; pass < 3; pass += 1) {
       const coverH = bounds.height;
       const freeVertical = (maxCoverBottom - coverH) - minCoverTop;
+      // Keep portrait covers anchored cleanly near the top strip so space above the cover isn't wasted.
       const extraTopOffset = isPortraitMobile && freeVertical > 0
-        ? Math.round(freeVertical * 0.35)
+        ? Math.min(immersiveNow ? 20 : 16, Math.round(freeVertical * 0.08))
         : 0;
       const targetCoverTop = Math.max(minCoverTop, minCoverTop + extraTopOffset);
       const targetCoverBottom = targetCoverTop + coverH;
@@ -557,7 +555,7 @@ function caption() {
       const pxPerUnit = (y1 - y2) / probe;
       if (Math.abs(pxPerUnit) < 0.01) break;
       if (!flow.setNaviGlassPlayerOffsetY(curOffset + deltaPx / pxPerUnit)) break;
-      bounds = flow.getActiveCoverBounds() || bounds;
+      bounds = flow.getProjectedCenterCoverBounds() || flow.getActiveCoverBounds() || bounds;
     }
 
     document.documentElement.style.setProperty(
@@ -2076,6 +2074,7 @@ function setImmersive(enabled) {
   closeBrowseMenu();
   volumePopover.hidePopover();
   document.body.classList.toggle("immersive", immersive);
+  flow.refreshLayout();
   caption();
   if (native) call("immersive", { enabled: immersive });
   else if (immersive)
