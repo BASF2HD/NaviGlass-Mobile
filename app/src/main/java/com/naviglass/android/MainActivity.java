@@ -70,6 +70,8 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
         web.setBackgroundColor(0xff08080f);
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setDomStorageEnabled(true);
+        web.getSettings().setCacheMode(android.webkit.WebSettings.LOAD_NO_CACHE);
+        web.clearCache(true);
         // Honour the original player's fitted compact labels; WebView defaults to an 8px floor.
         web.getSettings().setMinimumFontSize(1);
         web.getSettings().setMinimumLogicalFontSize(1);

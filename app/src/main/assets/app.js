@@ -417,7 +417,9 @@ function mountCaptionFontSettings(parent) {
     head.className = "captionFontRow";
     const title = document.createElement("span");
     title.className = "captionFontHeading";
-    title.textContent = "Album Info Font";
+    title.textContent = currentOrientationKey() === "landscape"
+      ? "Album Info Font · Landscape"
+      : "Album Info Font · Portrait";
     const autoBtn = document.createElement("button");
     autoBtn.type = "button";
     autoBtn.className = "captionFontBtn" + (isAuto ? " is-active" : "");
