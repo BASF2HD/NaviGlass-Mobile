@@ -222,6 +222,7 @@ function openPanel(title, mode) {
   ].includes(mode);
   if ($("panel").open) $("panel").close();
   $("panel").classList.toggle("songDrawer", songDrawer);
+  $("panel").classList.toggle("equalizerDialog", mode === "equalizer");
   $("drawerFavourite").hidden = mode !== "album";
   $("drawerCount").hidden = !songDrawer;
   $("drawerCount").textContent = "…";
@@ -1927,17 +1928,8 @@ async function settingsPage(epoch) {
     "Settings",
     "Music access is read-only. Local songs work offline.",
   );
-  const logo = document.createElement("div");
-  logo.className = "settingsLogo";
-  const image = document.createElement("img"),
-    name = document.createElement("strong");
-  image.src = "icon.svg";
-  image.alt = "";
-  name.textContent = "NaviGlass";
-  logo.append(image, name);
-  body.append(logo);
-  mountAudioOutputSettings(body, { native, active: () => activeView === "settings" && epoch === viewEpoch });
   mountEqualizerMenuRow(body, { native, openModal: openEqualizer });
+  mountAudioOutputSettings(body, { native, active: () => activeView === "settings" && epoch === viewEpoch });
   const actions = document.createElement("div");
   actions.className = "sourceButtons";
   actions.append(
@@ -1976,7 +1968,7 @@ async function settingsPage(epoch) {
   body.append(hint);
 }
 function openEqualizer() {
-  openPanel("Equalizer", "connect");
+  openPanel("Equalizer", "equalizer");
   renderEqualizerModal($("panelBody"), { native });
 }
 function manageServer(connectedUrl) {

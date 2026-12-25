@@ -761,45 +761,55 @@ body:not(.coverView) #playbackStrip {
 .audioOutputSettings select, .audioOutputSettings button { min-width: 0; min-height: 44px; font-family: inherit; font-size: 14px; }
 .audioOutputSettings select { max-width: 100%; }
 .audioOutputSettings .hint { margin: 0; overflow-wrap: anywhere; }
-.equalizerMenuRow { display: flex; align-items: center; gap: 8px; margin: 0 0 16px; min-width: 0; }
-.equalizerMenuOpen { flex: 1 1 auto; min-width: 0; min-height: 44px; text-align: left; font-family: inherit; font-size: 14px; font-weight: 600; }
-.equalizerQuickToggle { flex: 0 0 auto; min-width: 58px; min-height: 44px; font-family: inherit; font-size: 14px; font-weight: 700; }
+.equalizerMenuRow { display: flex; align-items: center; gap: 8px; margin: 6px 0 14px; min-width: 0; }
+.equalizerMenuOpen { flex: 1 1 auto; min-width: 0; min-height: 44px; text-align: left; padding: 0 12px; border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 6px; background: rgba(255, 255, 255, 0.05); font-family: inherit; font-size: 14px; font-weight: 600; }
+.equalizerQuickToggle { flex: 0 0 auto; min-width: 58px; min-height: 44px; border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 6px; background: rgba(255, 255, 255, 0.05); font-family: inherit; font-size: 14px; font-weight: 700; }
 .equalizerQuickToggle.is-active { background: rgba(255, 255, 255, 0.22); border-color: rgba(255, 255, 255, 0.42); color: #ffffff; }
-.equalizerPanel { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+dialog#panel.equalizerDialog { width: min(560px, calc(100vw - 16px)); max-height: 92dvh; }
+dialog#panel.equalizerDialog #panelBody { max-height: calc(92dvh - 54px); padding: 14px 12px 16px; }
+.equalizerPanel { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .equalizerHeader { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .equalizerHeaderLabel { font-size: 15px; font-weight: 600; }
 .equalizerFieldLabel { font-size: 12px; color: rgba(200, 206, 224, 0.78); font-weight: 600; margin: 0; }
 .equalizerPanel select { width: 100%; min-width: 0; min-height: 44px; font-family: inherit; font-size: 14px; }
-.equalizerBands { display: flex; justify-content: space-between; gap: 4px; min-width: 0; padding: 6px 0; }
-.equalizerBand { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 5px; }
+.equalizerBands { display: flex; justify-content: space-between; gap: 2px; min-width: 0; padding: 8px 0; touch-action: none; }
+.equalizerBand { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .equalizerBandValue, .equalizerBandLabel { font-size: 11px; color: rgba(200, 206, 224, 0.75); font-variant-numeric: tabular-nums; white-space: nowrap; line-height: 1; }
 .equalizerBandLabel { color: rgba(244, 246, 255, 0.9); font-weight: 600; }
 .equalizerPanel.is-bypassed .equalizerBands, .equalizerPanel.is-bypassed .equalizerPreamp { opacity: 0.55; }
-.equalizerSlider, .equalizerPreampSlider {
+input[type="range"].equalizerSlider, input[type="range"].equalizerPreampSlider {
   -webkit-appearance: none;
   appearance: none;
   background: transparent;
   margin: 0;
   cursor: pointer;
   touch-action: none;
-  --eq-track: 4px;
-  --eq-thumb: 16px;
+  --eq-track: 5px;
+  --eq-thumb: 20px;
 }
-.equalizerSlider { writing-mode: vertical-lr; direction: rtl; width: 22px; height: 132px; }
+input[type="range"].equalizerSlider {
+  writing-mode: vertical-lr;
+  direction: rtl;
+  width: 28px;
+  height: clamp(190px, 34dvh, 260px);
+}
+@media (max-height: 540px) {
+  input[type="range"].equalizerSlider { height: clamp(130px, 34dvh, 190px); }
+}
 .equalizerPreamp { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.equalizerPreampSlider { flex: 1 1 auto; min-width: 0; height: 24px; }
+input[type="range"].equalizerPreampSlider { flex: 1 1 auto; min-width: 0; width: auto; height: 28px; }
 .equalizerPreamp .equalizerBandValue { min-width: 52px; text-align: right; }
-.equalizerSlider::-webkit-slider-runnable-track {
+input[type="range"].equalizerSlider::-webkit-slider-runnable-track {
   width: var(--eq-track);
   border-radius: 999px;
   background: linear-gradient(to top, rgba(255, 255, 255, 0.95) 0 var(--eq-progress, 50%), rgba(255, 255, 255, 0.22) var(--eq-progress, 50%) 100%);
 }
-.equalizerPreampSlider::-webkit-slider-runnable-track {
+input[type="range"].equalizerPreampSlider::-webkit-slider-runnable-track {
   height: var(--eq-track);
   border-radius: 999px;
   background: linear-gradient(to right, rgba(255, 255, 255, 0.95) 0 var(--eq-progress, 50%), rgba(255, 255, 255, 0.22) var(--eq-progress, 50%) 100%);
 }
-.equalizerSlider::-webkit-slider-thumb, .equalizerPreampSlider::-webkit-slider-thumb {
+input[type="range"].equalizerSlider::-webkit-slider-thumb, input[type="range"].equalizerPreampSlider::-webkit-slider-thumb {
   -webkit-appearance: none;
   width: var(--eq-thumb);
   height: var(--eq-thumb);
@@ -808,10 +818,10 @@ body:not(.coverView) #playbackStrip {
   background: rgba(244, 247, 255, 0.96);
   box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
 }
-.equalizerSlider::-webkit-slider-thumb { margin-left: calc((var(--eq-track) - var(--eq-thumb)) / 2); }
-.equalizerPreampSlider::-webkit-slider-thumb { margin-top: calc((var(--eq-track) - var(--eq-thumb)) / 2); }
+input[type="range"].equalizerSlider::-webkit-slider-thumb { margin-left: calc((var(--eq-track) - var(--eq-thumb)) / 2); }
+input[type="range"].equalizerPreampSlider::-webkit-slider-thumb { margin-top: calc((var(--eq-track) - var(--eq-thumb)) / 2); }
 .equalizerActions { display: flex; gap: 6px; flex-wrap: nowrap; }
-.equalizerActions button { flex: 1 1 auto; min-width: 0; min-height: 40px; font-family: inherit; font-size: 13px; font-weight: 600; padding: 6px 8px; }
+.equalizerActions button { flex: 1 1 auto; min-width: 0; min-height: 42px; border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 6px; background: rgba(255, 255, 255, 0.05); font-family: inherit; font-size: 13px; font-weight: 600; padding: 6px 8px; }
 .equalizerPanel .hint { margin: 0; overflow-wrap: anywhere; }
 .rememberLogin input {
   width: 18px;
