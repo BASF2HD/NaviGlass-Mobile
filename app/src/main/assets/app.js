@@ -337,7 +337,7 @@ const CAPTION_FONT_STORAGE_KEY = "naviglass-caption-font-sizes";
 const CAPTION_FONT_MIN = 10;
 const CAPTION_FONT_MAX = 80;
 const clampCaptionFont = value => Math.max(CAPTION_FONT_MIN, Math.min(CAPTION_FONT_MAX, Math.round(Number(value) || 20)));
-const currentOrientationKey = () => (innerWidth > innerHeight && innerHeight < 600 ? "landscape" : "portrait");
+const currentOrientationKey = () => (innerWidth > innerHeight ? "landscape" : "portrait");
 
 function getAutoCaptionFontSizes() {
   const landscape = innerWidth > innerHeight && innerHeight < 600;
@@ -513,6 +513,7 @@ function caption() {
   const bottomFloor = immersiveNow ? innerHeight - bottomReserve : controlsTop;
 
   const effectiveSizes = getEffectiveCaptionFontSizes();
+  const isCustomFont = activeFontProfile().mode === "custom";
   const titleSize = effectiveSizes.title;
   const subtitleSize = effectiveSizes.artist;
   const albumLineSize = effectiveSizes.album;
@@ -522,7 +523,8 @@ function caption() {
     Math.ceil(subtitleSize * 1.2) +
     Math.ceil(albumLineSize * 1.2) +
     12;
-  const captionBudget = Math.max(36, Math.floor(bottomFloor * (landscape ? 0.24 : 0.38)));
+  const budgetShare = isCustomFont ? 0.45 : (landscape ? 0.28 : 0.38);
+  const captionBudget = Math.max(40, Math.floor(bottomFloor * budgetShare));
   const targetCaptionH = Math.min(rawCaptionH, captionBudget);
   flow.setCaptionReserveHeight(targetCaptionH + captionGap + bottomReserve);
 
@@ -2076,6 +2078,7 @@ function setImmersive(enabled) {
   document.body.classList.toggle("immersive", immersive);
   flow.refreshLayout();
   caption();
+  setTimeout(() => { flow.refreshLayout(); caption(); }, 120);
   if (native) call("immersive", { enabled: immersive });
   else if (immersive)
     document.documentElement.requestFullscreen?.().catch(() => toast("Fullscreen is unavailable"));
@@ -2092,8 +2095,9 @@ document.addEventListener("fullscreenchange", () => {
   if (!native && !document.fullscreenElement) {
     immersive = false;
     document.body.classList.remove("immersive");
-    caption();
   }
+  flow.refreshLayout();
+  caption();
 });
 document.body.classList.add("coverView");
 async function settingsPage(epoch) {
