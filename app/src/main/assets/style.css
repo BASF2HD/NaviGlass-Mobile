@@ -762,7 +762,16 @@ body:not(.coverView) #playbackStrip {
 .audioOutputSettings select, .audioOutputSettings button { min-width: 0; min-height: 44px; font-family: inherit; font-size: 14px; }
 .audioOutputSettings select { max-width: 100%; }
 .audioOutputSettings .hint { margin: 0; overflow-wrap: anywhere; }
-.equalizerMenuRow { display: flex; align-items: center; gap: 8px; margin: 6px 0 14px; min-width: 0; }
+.equalizerMenuRow { display: flex; align-items: center; gap: 8px; margin: 6px 0 12px; min-width: 0; }
+.captionFontSettings { display: flex; flex-direction: column; gap: 6px; margin: 0 0 14px; padding: 8px 0; border-top: 1px solid rgba(255, 255, 255, 0.08); border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
+.captionFontRow { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.captionFontHeading { font-size: 13px; font-weight: 600; color: #f4f6ff; }
+.captionFontLabel { font-size: 12px; color: rgba(200, 206, 224, 0.78); }
+.captionFontStepper { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+.captionFontValue { min-width: 42px; text-align: center; font-size: 12px; color: rgba(220, 226, 244, 0.88); font-variant-numeric: tabular-nums; }
+.captionFontBtn { min-width: 30px; min-height: 28px; padding: 4px 8px; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 6px; background: rgba(255, 255, 255, 0.06); color: #f4f6ff; font-family: inherit; font-size: 12px; font-weight: 700; line-height: 1; }
+.captionFontBtn.is-active { background: rgba(255, 255, 255, 0.2); border-color: rgba(255, 255, 255, 0.36); color: #ffffff; }
+.captionFontBtn:disabled { opacity: 0.4; }
 .equalizerMenuOpen { flex: 1 1 auto; min-width: 0; min-height: 44px; text-align: left; padding: 0 12px; border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 6px; background: rgba(255, 255, 255, 0.05); font-family: inherit; font-size: 14px; font-weight: 600; }
 .equalizerQuickToggle { flex: 0 0 auto; min-width: 58px; min-height: 44px; border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 6px; background: rgba(255, 255, 255, 0.05); font-family: inherit; font-size: 14px; font-weight: 700; }
 .equalizerQuickToggle.is-active { background: rgba(255, 255, 255, 0.22); border-color: rgba(255, 255, 255, 0.42); color: #ffffff; }

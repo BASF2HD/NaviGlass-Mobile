@@ -333,6 +333,139 @@ function selectAlbum(index, animate = true) {
   loadWindow(albumIndex);
   scheduleReturnToPlaying();
 }
+const CAPTION_FONT_STORAGE_KEY = "naviglass-caption-font-sizes";
+const CAPTION_FONT_MIN = 10;
+const CAPTION_FONT_MAX = 80;
+const clampCaptionFont = value => Math.max(CAPTION_FONT_MIN, Math.min(CAPTION_FONT_MAX, Math.round(Number(value) || 20)));
+
+function getAutoCaptionFontSizes() {
+  const landscape = innerWidth > innerHeight && innerHeight < 600;
+  const title = (() => {
+    if (innerWidth >= 1180 && innerHeight >= 720) return 48;
+    if (landscape) {
+      const t = Math.max(0, Math.min(1, (innerHeight - 320) / 180));
+      return Math.round(16 + t * 8);
+    }
+    if (innerHeight > innerWidth && innerWidth <= 767) {
+      const t = Math.max(0, Math.min(1, (innerWidth - 320) / 220));
+      return Math.round(20 + t * 8);
+    }
+    return Math.round(28 + Math.max(0, Math.min(1, (innerWidth - 700) / 480)) * 18);
+  })();
+  const artist = Math.max(12, Math.round(title * 0.66));
+  const album = Math.max(11, Math.round(artist * 0.92));
+  return { title, artist, album };
+}
+
+let captionFontMode = "auto";
+let captionFontSizes = (() => {
+  try {
+    const saved = JSON.parse(localStorage.getItem(CAPTION_FONT_STORAGE_KEY) || "null");
+    if (saved && typeof saved === "object" && saved.mode === "custom") {
+      captionFontMode = "custom";
+      return {
+        title: clampCaptionFont(saved.title),
+        artist: clampCaptionFont(saved.artist),
+        album: clampCaptionFont(saved.album),
+      };
+    }
+  } catch {}
+  return getAutoCaptionFontSizes();
+})();
+
+function getEffectiveCaptionFontSizes() {
+  return captionFontMode === "custom" ? captionFontSizes : getAutoCaptionFontSizes();
+}
+
+function saveCaptionFontSettings() {
+  try {
+    localStorage.setItem(
+      CAPTION_FONT_STORAGE_KEY,
+      JSON.stringify({ mode: captionFontMode, ...getEffectiveCaptionFontSizes() }),
+    );
+  } catch {}
+}
+
+function mountCaptionFontSettings(parent) {
+  const section = document.createElement("section");
+  section.className = "captionFontSettings";
+  const render = () => {
+    const sizes = getEffectiveCaptionFontSizes();
+    const isAuto = captionFontMode === "auto";
+    section.replaceChildren();
+    const head = document.createElement("div");
+    head.className = "captionFontRow";
+    const title = document.createElement("span");
+    title.className = "captionFontHeading";
+    title.textContent = "Album Info Font";
+    const autoBtn = document.createElement("button");
+    autoBtn.type = "button";
+    autoBtn.className = "captionFontBtn" + (isAuto ? " is-active" : "");
+    autoBtn.setAttribute("aria-pressed", String(isAuto));
+    autoBtn.textContent = isAuto ? "Auto" : "Auto (Reset)";
+    autoBtn.onclick = () => {
+      captionFontMode = "auto";
+      captionFontSizes = getAutoCaptionFontSizes();
+      saveCaptionFontSettings();
+      render();
+      caption();
+    };
+    head.append(title, autoBtn);
+    section.append(head);
+
+    for (const [key, label] of [
+      ["title", "Title"],
+      ["artist", "Artist / singer"],
+      ["album", "Album"],
+    ]) {
+      const px = sizes[key];
+      const row = document.createElement("div");
+      row.className = "captionFontRow";
+      const lbl = document.createElement("span");
+      lbl.className = "captionFontLabel";
+      lbl.textContent = label;
+      const stepper = document.createElement("div");
+      stepper.className = "captionFontStepper";
+      const down = document.createElement("button");
+      down.type = "button";
+      down.className = "captionFontBtn";
+      down.textContent = "-";
+      down.disabled = px <= CAPTION_FONT_MIN;
+      down.setAttribute("aria-label", `Decrease ${label} font size`);
+      down.onclick = () => {
+        const base = getEffectiveCaptionFontSizes();
+        captionFontMode = "custom";
+        captionFontSizes = { ...base, [key]: clampCaptionFont(base[key] - 2) };
+        saveCaptionFontSettings();
+        render();
+        caption();
+      };
+      const val = document.createElement("span");
+      val.className = "captionFontValue";
+      val.textContent = `${px} px`;
+      const up = document.createElement("button");
+      up.type = "button";
+      up.className = "captionFontBtn";
+      up.textContent = "+";
+      up.disabled = px >= CAPTION_FONT_MAX;
+      up.setAttribute("aria-label", `Increase ${label} font size`);
+      up.onclick = () => {
+        const base = getEffectiveCaptionFontSizes();
+        captionFontMode = "custom";
+        captionFontSizes = { ...base, [key]: clampCaptionFont(base[key] + 2) };
+        saveCaptionFontSettings();
+        render();
+        caption();
+      };
+      stepper.append(down, val, up);
+      row.append(lbl, stepper);
+      section.append(row);
+    }
+  };
+  render();
+  parent.append(section);
+}
+
 function caption() {
   const album = albums[albumIndex];
   if (!album) return;
@@ -356,20 +489,10 @@ function caption() {
   const immersiveNow = document.body.classList.contains("immersive");
   const landscape = innerWidth > innerHeight && innerHeight < 600;
   const captionGap = landscape ? 4 : 8;
-  const autoTitleSize = (() => {
-    if (innerWidth >= 1180 && innerHeight >= 720) return 48;
-    if (landscape) {
-      const t = Math.max(0, Math.min(1, (innerHeight - 320) / 180));
-      return Math.round(16 + t * 8);
-    }
-    if (innerHeight > innerWidth && innerWidth <= 767) {
-      const t = Math.max(0, Math.min(1, (innerWidth - 320) / 220));
-      return Math.round(20 + t * 8);
-    }
-    return Math.round(28 + Math.max(0, Math.min(1, (innerWidth - 700) / 480)) * 18);
-  })();
-  const autoSubtitleSize = Math.max(12, Math.round(autoTitleSize * 0.66));
-  const autoAlbumLineSize = Math.max(11, Math.round(autoSubtitleSize * 0.92));
+  const effectiveSizes = getEffectiveCaptionFontSizes();
+  const autoTitleSize = effectiveSizes.title;
+  const autoSubtitleSize = effectiveSizes.artist;
+  const autoAlbumLineSize = effectiveSizes.album;
   const estimatedCaptionH =
     Math.ceil(autoTitleSize * 1.15) +
     Math.ceil(autoSubtitleSize * 1.2) +
@@ -397,7 +520,7 @@ function caption() {
     const minimumTop = bounds.bottom + captionGap;
     const bottomFloor = immersiveNow ? innerHeight - bottomReserve : controlsTop;
     const available = Math.max(30, bottomFloor - minimumTop - captionGap);
-    if (panel.offsetHeight > available) {
+    if (captionFontMode === "auto" && panel.offsetHeight > available) {
       const scale = available / panel.offsetHeight;
       panel.style.setProperty(
         "--title-size",
@@ -1935,6 +2058,7 @@ async function settingsPage(epoch) {
     "Music access is read-only. Local songs work offline.",
   );
   mountEqualizerMenuRow(body, { native, openModal: openEqualizer });
+  mountCaptionFontSettings(body);
   mountAudioOutputSettings(body, { native, active: () => activeView === "settings" && epoch === viewEpoch });
   const actions = document.createElement("div");
   actions.className = "sourceButtons";
