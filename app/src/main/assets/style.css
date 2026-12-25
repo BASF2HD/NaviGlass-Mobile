@@ -826,6 +826,11 @@ input[type="range"].equalizerSlider::-webkit-slider-thumb { margin-left: calc((v
 input[type="range"].equalizerPreampSlider::-webkit-slider-thumb { margin-top: calc((var(--eq-track) - var(--eq-thumb)) / 2); }
 .equalizerActions { display: flex; gap: 6px; flex-wrap: nowrap; }
 .equalizerActions button { flex: 1 1 auto; min-width: 0; min-height: 42px; border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 6px; background: rgba(255, 255, 255, 0.05); font-family: inherit; font-size: 13px; font-weight: 600; padding: 6px 8px; }
+.equalizerInlineRow { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.equalizerInlineRow[hidden] { display: none; }
+.equalizerInlineRow input { flex: 1 1 auto; min-width: 0; min-height: 40px; padding: 6px 10px; border: 1px solid rgba(255, 255, 255, 0.24); border-radius: 6px; background: rgba(255, 255, 255, 0.07); color: #f4f6ff; font-family: inherit; font-size: 14px; }
+.equalizerInlineRow button { flex: 0 0 auto; min-height: 40px; padding: 6px 12px; border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 6px; background: rgba(255, 255, 255, 0.08); font-family: inherit; font-size: 13px; font-weight: 600; }
+.equalizerInlinePrompt { flex: 1 1 auto; min-width: 0; font-size: 13px; color: #e2e6f2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .equalizerPanel .hint { margin: 0; overflow-wrap: anywhere; }
 .equalizerPanel .hint:empty { display: none; }
 .rememberLogin input {

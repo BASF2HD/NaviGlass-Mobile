@@ -188,11 +188,41 @@ export function renderEqualizerModal(container, { native }) {
   const saveBtn = makeBtn("Save preset…");
   const deleteBtn = makeBtn("Delete preset");
 
+  const saveForm = document.createElement("form");
+  saveForm.className = "equalizerInlineRow";
+  saveForm.hidden = true;
+  const saveInput = document.createElement("input");
+  saveInput.type = "text";
+  saveInput.maxLength = 40;
+  saveInput.placeholder = "Preset name";
+  saveInput.setAttribute("aria-label", "Preset name");
+  const saveConfirmBtn = document.createElement("button");
+  saveConfirmBtn.type = "submit";
+  saveConfirmBtn.className = "primary";
+  saveConfirmBtn.textContent = "Save";
+  const saveCancelBtn = document.createElement("button");
+  saveCancelBtn.type = "button";
+  saveCancelBtn.textContent = "Cancel";
+  saveForm.append(saveInput, saveConfirmBtn, saveCancelBtn);
+
+  const deleteRow = document.createElement("div");
+  deleteRow.className = "equalizerInlineRow";
+  deleteRow.hidden = true;
+  const deletePrompt = document.createElement("span");
+  deletePrompt.className = "equalizerInlinePrompt";
+  const deleteConfirmBtn = document.createElement("button");
+  deleteConfirmBtn.type = "button";
+  deleteConfirmBtn.textContent = "Delete";
+  const deleteCancelBtn = document.createElement("button");
+  deleteCancelBtn.type = "button";
+  deleteCancelBtn.textContent = "Cancel";
+  deleteRow.append(deletePrompt, deleteConfirmBtn, deleteCancelBtn);
+
   const status = document.createElement("p");
   status.className = "hint";
   status.setAttribute("role", "status");
 
-  root.append(header, presetLabel, presetSelect, bandsRow, preampRow, actions, status);
+  root.append(header, presetLabel, presetSelect, bandsRow, preampRow, actions, saveForm, deleteRow, status);
   container.append(root);
 
   let flash = "";
@@ -279,19 +309,47 @@ export function renderEqualizerModal(container, { native }) {
     }, 30);
   });
 
-  resetBtn.onclick = () => { flash = ""; void sendUpdate(native, "reset").catch(e => { flash = e.message; render(latest); }); };
+  resetBtn.onclick = () => {
+    saveForm.hidden = true;
+    deleteRow.hidden = true;
+    flash = "";
+    void sendUpdate(native, "reset").catch(e => { flash = e.message; render(latest); });
+  };
   saveBtn.onclick = () => {
+    deleteRow.hidden = true;
     const current = (latest.custom || []).find(p => p.id === latest.presetId);
-    const name = window.prompt("Save equalizer preset as:", current?.name || "");
-    if (name == null) return;
+    saveInput.value = current?.name || "";
+    saveForm.hidden = false;
+    flash = "";
+    render(latest);
+    saveInput.focus();
+    saveInput.select();
+  };
+  saveCancelBtn.onclick = () => { saveForm.hidden = true; };
+  saveForm.onsubmit = event => {
+    event.preventDefault();
+    const name = saveInput.value.trim();
+    if (!name) { flash = "Enter a preset name."; render(latest); saveInput.focus(); return; }
     flash = "";
     void sendUpdate(native, "savePreset", { name })
-      .then(() => { flash = `Saved “${name.trim()}”.`; render(latest); })
+      .then(() => { saveForm.hidden = true; flash = `Saved “${name}”.`; render(latest); })
       .catch(e => { flash = e.message; render(latest); });
   };
+  let pendingDeleteId = "";
   deleteBtn.onclick = () => {
+    saveForm.hidden = true;
     const current = (latest.custom || []).find(p => p.id === latest.presetId);
-    if (!current || !window.confirm(`Delete the equalizer preset “${current.name}”?`)) return;
+    if (!current) return;
+    pendingDeleteId = current.id;
+    deletePrompt.textContent = `Delete “${current.name}”?`;
+    deleteRow.hidden = false;
+  };
+  deleteCancelBtn.onclick = () => { deleteRow.hidden = true; pendingDeleteId = ""; };
+  deleteConfirmBtn.onclick = () => {
+    const current = (latest.custom || []).find(p => p.id === pendingDeleteId);
+    deleteRow.hidden = true;
+    pendingDeleteId = "";
+    if (!current) return;
     flash = "";
     void sendUpdate(native, "deletePreset", { presetId: current.id })
       .then(() => { flash = `Deleted “${current.name}”.`; render(latest); })
